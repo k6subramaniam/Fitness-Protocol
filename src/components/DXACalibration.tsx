@@ -1,10 +1,15 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { ChevronLeft, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { doc, updateDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { useAuth } from '../context/AuthContext';
 
 export default function DXACalibration({ onBack }: { onBack: () => void }) {
+  const { user } = useAuth();
   const [dxaValue, setDxaValue] = useState('');
   const [status, setStatus] = useState<'idle' | 'warning' | 'success'>('idle');
+  const [isSaving, setIsSaving] = useState(false);
   const appEstimate = 14.2;
 
   const handleImport = () => {
@@ -14,12 +19,31 @@ export default function DXACalibration({ onBack }: { onBack: () => void }) {
     if (Math.abs(val - appEstimate) > 10) {
       setStatus('warning');
     } else {
+      saveCalibration(val);
+    }
+  };
+
+  const saveCalibration = async (val: number) => {
+    if (!user) return;
+    setIsSaving(true);
+    try {
+      await updateDoc(doc(db, 'users', user.uid), {
+        dxaBodyFat: val,
+        lastDxaScan: new Date().toISOString()
+      });
       setStatus('success');
+    } catch (error) {
+      console.error("Error saving DXA calibration:", error);
+    } finally {
+      setIsSaving(false);
     }
   };
 
   const confirmCalibration = () => {
-    setStatus('success');
+    const val = parseFloat(dxaValue);
+    if (!isNaN(val)) {
+      saveCalibration(val);
+    }
   };
 
   return (
@@ -65,10 +89,10 @@ export default function DXACalibration({ onBack }: { onBack: () => void }) {
           {status === 'idle' && (
             <button 
               onClick={handleImport}
-              disabled={!dxaValue}
-              className="w-full bg-gray-900 text-white dark:bg-white dark:text-black font-semibold py-3 rounded-xl disabled:opacity-50"
+              disabled={!dxaValue || isSaving}
+              className="w-full bg-gray-900 text-white dark:bg-white dark:text-black font-semibold py-3 rounded-xl disabled:opacity-50 flex items-center justify-center gap-2"
             >
-              Calibrate Model
+              {isSaving ? 'Saving...' : 'Calibrate Model'}
             </button>
           )}
 

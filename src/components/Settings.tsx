@@ -18,12 +18,14 @@ import {
   Save,
   Check
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useTheme } from './ThemeProvider';
 import { useAuth } from '../context/AuthContext';
 import { logout, db } from '../lib/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
 
-export default function Settings({ onBack, navigate }: { onBack: () => void, navigate: (view: string) => void }) {
+export default function Settings({ onBack }: { onBack: () => void }) {
+  const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
   const { user, profile } = useAuth();
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -95,7 +97,7 @@ export default function Settings({ onBack, navigate }: { onBack: () => void, nav
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          onClick={() => navigate('profile')}
+          onClick={() => navigate('/profile')}
           className="bg-brand-surface rounded-[40px] p-8 border border-white/5 shadow-2xl relative overflow-hidden cursor-pointer group"
         >
           <div className="absolute top-0 right-0 w-32 h-32 bg-brand-orange/5 rounded-full blur-3xl -mr-10 -mt-10" />
@@ -158,7 +160,7 @@ export default function Settings({ onBack, navigate }: { onBack: () => void, nav
                 <ChevronRight className="w-5 h-5 text-gray-600 group-hover:text-brand-orange transition-colors" />
               </button>
               <button 
-                onClick={() => navigate('dxa')}
+                onClick={() => navigate('/dxa')}
                 className="w-full flex items-center justify-between p-6 border-b border-white/5 hover:bg-white/5 transition-all group"
               >
                 <div className="flex items-center gap-4">

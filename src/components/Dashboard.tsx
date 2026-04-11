@@ -16,11 +16,13 @@ import {
   User,
   Zap
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { collection, query, where, orderBy, limit, onSnapshot } from 'firebase/firestore';
 
-export default function Dashboard({ navigate }: { navigate: (view: string) => void }) {
+export default function Dashboard() {
+  const navigate = useNavigate();
   const { user, profile } = useAuth();
   const [recentWorkouts, setRecentWorkouts] = useState<any[]>([]);
 
@@ -70,7 +72,7 @@ export default function Dashboard({ navigate }: { navigate: (view: string) => vo
             </p>
           </div>
           <button 
-            onClick={() => navigate('profile')}
+            onClick={() => navigate('/profile')}
             className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center overflow-hidden"
           >
             {profile?.photoURL ? (
@@ -127,7 +129,7 @@ export default function Dashboard({ navigate }: { navigate: (view: string) => vo
                   Optimal
                 </div>
                 <button 
-                  onClick={() => navigate('coach')}
+                  onClick={() => navigate('/coach')}
                   className="text-[10px] font-bold text-brand-orange bg-brand-orange/10 px-3 py-1.5 rounded-full flex items-center gap-1.5 hover:bg-brand-orange/20 transition-all"
                 >
                   <Sparkles className="w-3 h-3" />
@@ -143,7 +145,7 @@ export default function Dashboard({ navigate }: { navigate: (view: string) => vo
         <div className="grid grid-cols-2 gap-4">
           <motion.button 
             whileHover={{ y: -4 }}
-            onClick={() => navigate('workout')}
+            onClick={() => navigate('/workout')}
             className="bg-brand-orange rounded-[32px] p-6 text-left shadow-lg shadow-brand-orange/20 relative overflow-hidden group"
           >
             <div className="absolute -right-4 -bottom-4 opacity-10 group-hover:scale-110 transition-transform">
@@ -155,7 +157,7 @@ export default function Dashboard({ navigate }: { navigate: (view: string) => vo
 
           <motion.button 
             whileHover={{ y: -4 }}
-            onClick={() => navigate('nutrition')}
+            onClick={() => navigate('/nutrition')}
             className="bg-white dark:bg-brand-surface rounded-[32px] p-6 text-left border border-gray-200 dark:border-white/5 shadow-xl shadow-black/5 relative overflow-hidden group"
           >
             <div className="absolute -right-4 -bottom-4 opacity-5 dark:opacity-10 group-hover:scale-110 transition-transform">
@@ -175,7 +177,7 @@ export default function Dashboard({ navigate }: { navigate: (view: string) => vo
         >
           <div className="flex justify-between items-center px-2">
             <h2 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-[0.2em]">Body Composition</h2>
-            <button onClick={() => navigate('progress')} className="text-brand-orange text-xs font-bold">View Trends</button>
+            <button onClick={() => navigate('/progress')} className="text-brand-orange text-xs font-bold">View Trends</button>
           </div>
 
           <div className="bg-white dark:bg-brand-surface rounded-[32px] p-6 border border-gray-200 dark:border-white/5 shadow-xl shadow-black/5">
@@ -241,7 +243,7 @@ export default function Dashboard({ navigate }: { navigate: (view: string) => vo
             <h3 className="text-2xl font-display font-bold text-white mb-2">Pull A: Hypertrophy</h3>
             <p className="text-sm text-white/60 mb-6 max-w-[200px]">Focus on vertical pulling and bicep peak development.</p>
             <button 
-              onClick={() => navigate('workout')}
+              onClick={() => navigate('/workout')}
               className="px-6 py-3 bg-white text-black text-xs font-bold rounded-xl hover:bg-brand-orange hover:text-white transition-all shadow-lg shadow-white/5"
             >
               View Details
@@ -252,7 +254,7 @@ export default function Dashboard({ navigate }: { navigate: (view: string) => vo
 
       {/* Floating AI Coach Button */}
       <motion.button
-        onClick={() => navigate('coach')}
+        onClick={() => navigate('/coach')}
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
         className="fixed bottom-28 right-6 w-14 h-14 bg-brand-orange rounded-full shadow-2xl shadow-brand-orange/40 flex items-center justify-center z-30"

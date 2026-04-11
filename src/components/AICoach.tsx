@@ -4,63 +4,16 @@ import {
   ChevronLeft, 
   Send, 
   Sparkles, 
-  User, 
-  Bot,
   Brain,
   Zap,
   Target,
   Info,
   Loader2
 } from 'lucide-react';
-import { GoogleGenAI } from "@google/genai";
 import { useAuth } from '../context/AuthContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { collection, addDoc, query, orderBy, onSnapshot, limit, serverTimestamp } from 'firebase/firestore';
-import ReactMarkdown from 'react-markdown';
-
-interface Message {
-  id: string;
-  role: 'user' | 'model';
-  content: string;
-  timestamp: any;
-}
-
-const ChatBubble = ({ msg, isLast }: { msg: Message; isLast: boolean }) => {
-  const isUser = msg.role === 'user';
-  
-  return (
-    <motion.div 
-      initial={{ opacity: 0, y: 10, scale: 0.95 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      className={`flex w-full ${isUser ? 'justify-end' : 'justify-start'}`}
-    >
-      <div className={`flex gap-3 max-w-[85%] ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
-        <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg ${
-          isUser ? 'bg-brand-orange text-white' : 'bg-brand-surface border border-white/10 text-white'
-        }`}>
-          {isUser ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
-        </div>
-        
-        <div className={`relative p-4 rounded-2xl text-sm leading-relaxed shadow-xl ${
-          isUser 
-            ? 'bg-brand-orange text-white rounded-tr-none' 
-            : 'bg-brand-surface text-gray-200 border border-white/5 rounded-tl-none'
-        }`}>
-          {isUser ? (
-            <p className="whitespace-pre-wrap">{msg.content}</p>
-          ) : (
-            <div className="prose prose-invert prose-xs max-w-none prose-p:leading-relaxed prose-pre:bg-black/50 prose-pre:p-3 prose-pre:rounded-xl">
-              <ReactMarkdown>{msg.content}</ReactMarkdown>
-            </div>
-          )}
-          <div className={`text-[8px] mt-2 opacity-50 font-bold uppercase tracking-widest ${isUser ? 'text-right' : 'text-left'}`}>
-            {msg.timestamp instanceof Date ? msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
-          </div>
-        </div>
-      </div>
-    </motion.div>
-  );
-};
+import { ChatBubble, Message } from './ChatBubble';
 
 export default function AICoach({ onBack }: { onBack: () => void }) {
   const { user, profile } = useAuth();
@@ -68,8 +21,6 @@ export default function AICoach({ onBack }: { onBack: () => void }) {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
-
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
 
   const [recentWorkouts, setRecentWorkouts] = useState<any[]>([]);
   const [recentMeals, setRecentMeals] = useState<any[]>([]);
@@ -173,22 +124,24 @@ export default function AICoach({ onBack }: { onBack: () => void }) {
         ${recentMeals.map(m => `- ${m.name}: ${m.cals} cals`).join('\n')}
       ` : '';
 
-      // 3. Get AI response
+      // 3. Get AI response via proxy
       const chatHistory = messages.map(m => ({
         role: m.role,
         parts: [{ text: m.content }]
       }));
 
-      const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: [
-          ...chatHistory,
-          {
-            role: "user",
-            parts: [{ text: userMessageContent }]
-          }
-        ],
-        config: {
+      const aiResponse = await fetch('/api/ai/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: "gemini-1.5-flash",
+          contents: [
+            ...chatHistory,
+            {
+              role: "user",
+              parts: [{ text: userMessageContent }]
+            }
+          ],
           systemInstruction: `You are 'Protocol AI', a high-performance fitness and nutrition coach. 
           Your tone is professional, scientific, yet encouraging. 
           You specialize in:
@@ -201,10 +154,12 @@ export default function AICoach({ onBack }: { onBack: () => void }) {
           
           Keep responses concise and actionable. Use bullet points for lists. 
           If asked about medical advice, give a standard disclaimer but provide general fitness guidance.`
-        }
+        })
       });
 
-      const aiContent = response.text || "I'm sorry, I couldn't process that. Could you try rephrasing?";
+      if (!aiResponse.ok) throw new Error('Failed to get AI response');
+      const aiData = await aiResponse.json();
+      const aiContent = aiData.text || "I'm sorry, I couldn't process that. Could you try rephrasing?";
 
       // 4. Save AI response to Firestore
       const aiChatsRef = collection(db, 'users', user.uid, 'chats');

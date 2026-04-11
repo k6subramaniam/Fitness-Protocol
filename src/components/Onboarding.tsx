@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronRight, Check, AlertTriangle, Sparkles } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 
 export default function Onboarding({ onComplete }: { onComplete: () => void }) {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [step, setStep] = useState(0);
   const [formData, setFormData] = useState({
@@ -73,7 +75,7 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
               <div key={i} className={`h-1 w-6 rounded-full transition-all duration-500 ${step >= i ? 'bg-brand-orange w-10' : 'bg-white/20'}`} />
             ))}
           </div>
-          <button onClick={onComplete} className="text-sm text-white/50 font-medium hover:text-white transition-colors">Skip</button>
+          <button onClick={() => navigate('/')} className="text-sm text-white/50 font-medium hover:text-white transition-colors">Skip</button>
         </div>
 
         <AnimatePresence mode="wait">
