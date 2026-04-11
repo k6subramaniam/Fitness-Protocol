@@ -70,6 +70,7 @@ public class WorkoutViewModel: ObservableObject {
         ]),
         Exercise(name: "Pull-ups", sets: [
             WorkoutSet(weight: 0, reps: 8, rpe: 8),
+            WorkoutSet(weight: 0, reps: 8, rpe: 8.5),
             WorkoutSet(weight: 0, reps: 8, rpe: 9)
         ], restSeconds: 120, history: [
             ExerciseHistoryEntry(date: Date().addingTimeInterval(-86400 * 5), sets: [
@@ -79,6 +80,7 @@ public class WorkoutViewModel: ObservableObject {
         ])
     ]
     @Published public var isCompleted: Bool = false
+    @Published public var coachingTips: [String] = []
     
     @Published public var isResting: Bool = false
     @Published public var restTimeRemaining: Int = 0
@@ -105,6 +107,19 @@ public class WorkoutViewModel: ObservableObject {
     
     public func removeVariation(exerciseIndex: Int, variationIndex: Int) {
         exercises[exerciseIndex].variations.remove(at: variationIndex)
+        objectWillChange.send()
+    }
+    
+    public func addSet(exerciseIndex: Int) {
+        guard exercises[exerciseIndex].sets.count < 5 else { return }
+        let lastSet = exercises[exerciseIndex].sets.last ?? WorkoutSet(weight: 0, reps: 0, rpe: 0)
+        exercises[exerciseIndex].sets.append(WorkoutSet(weight: lastSet.weight, reps: lastSet.reps, rpe: lastSet.rpe))
+        objectWillChange.send()
+    }
+    
+    public func removeSet(exerciseIndex: Int, setIndex: Int) {
+        guard exercises[exerciseIndex].sets.count > 3 else { return }
+        exercises[exerciseIndex].sets.remove(at: setIndex)
         objectWillChange.send()
     }
     
@@ -138,9 +153,39 @@ public class WorkoutViewModel: ObservableObject {
     }
     
     public func finishWorkout() {
+        generateCoachingTips()
         withAnimation {
             isCompleted = true
         }
+    }
+    
+    private func generateCoachingTips() {
+        var tips: [String] = []
+        
+        // Analyze volume
+        let volume = totalVolume
+        if volume > 500 {
+            tips.append("Great intensity! Your total volume exceeded 500kg. Consider increasing your rest periods slightly to maintain power output in future sessions.")
+        }
+        
+        // Analyze RPE
+        let highRPECount = exercises.flatMap { $0.sets }.filter { $0.isCompleted && $0.rpe >= 9 }.count
+        if highRPECount > 3 {
+            tips.append("You pushed hard today with \(highRPECount) sets at RPE 9+. Ensure you prioritize recovery and sleep tonight to avoid CNS fatigue.")
+        }
+        
+        // Analyze specific exercises
+        if let deadlift = exercises.first(where: { $0.name.contains("Deadlift") }) {
+            let completedSets = deadlift.sets.filter { $0.isCompleted }
+            if !completedSets.isEmpty {
+                tips.append("On Deadlifts, focus on 'pulling the slack' out of the bar before the lift to improve spinal stability.")
+            }
+        }
+        
+        // General progress tip
+        tips.append("Your consistency is improving. You've completed 85% of your planned sessions this month. Keep it up!")
+        
+        self.coachingTips = tips
     }
     
     public func saveCurrentAsRoutine(name: String) {
@@ -454,6 +499,16 @@ private struct ExerciseCard: View {
                                 .font(.system(size: 24))
                                 .foregroundColor(set.isCompleted ? Color.successGreen : Color.textMuted)
                         }
+                        
+                        if viewModel.exercises[exerciseIndex].sets.count > 3 {
+                            Button(action: {
+                                viewModel.removeSet(exerciseIndex: exerciseIndex, setIndex: setIndex)
+                            }) {
+                                Image(systemName: "minus.circle")
+                                    .foregroundColor(Color.errorRed.opacity(0.7))
+                                    .font(.system(size: 16))
+                            }
+                        }
                     }
                     .padding(.vertical, 8)
                     .padding(.horizontal, 12)
@@ -464,6 +519,20 @@ private struct ExerciseCard: View {
                             .stroke(set.isCompleted ? Color.successGreen.opacity(0.3) : Color.clear, lineWidth: 1)
                     )
                 }
+            }
+            
+            if viewModel.exercises[exerciseIndex].sets.count < 5 {
+                Button(action: {
+                    viewModel.addSet(exerciseIndex: exerciseIndex)
+                }) {
+                    HStack {
+                        Image(systemName: "plus.circle")
+                        Text("Add Set")
+                    }
+                    .font(FPTypography.caption)
+                    .foregroundColor(Color.primaryOrange)
+                }
+                .padding(.horizontal, 12)
             }
             
             // Variations Section
@@ -560,6 +629,37 @@ private struct CompletionCelebrationView: View {
             }
             .fpCardStyle()
             .padding(.horizontal, 32)
+            
+            if !viewModel.coachingTips.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Image(systemName: "sparkles")
+                            .foregroundColor(Color.primaryOrange)
+                        Text("AI Coaching Tips")
+                            .font(FPTypography.h3)
+                            .foregroundColor(Color.textPrimary)
+                    }
+                    
+                    ForEach(viewModel.coachingTips, id: \.self) { tip in
+                        HStack(alignment: .top, spacing: 8) {
+                            Text("•")
+                                .foregroundColor(Color.primaryOrange)
+                            Text(tip)
+                                .font(FPTypography.caption)
+                                .foregroundColor(Color.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .padding(16)
+                .background(Color.surfaceDark)
+                .cornerRadius(16)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16)
+                        .stroke(Color.primaryOrange.opacity(0.3), lineWidth: 1)
+                )
+                .padding(.horizontal, 32)
+            }
             
             Spacer()
             

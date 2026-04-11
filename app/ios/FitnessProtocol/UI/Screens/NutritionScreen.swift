@@ -20,6 +20,8 @@ struct FoodItem: Identifiable {
     let carbs: Int
     let fat: Int
     let fiber: Int
+    let sodium: Int
+    let sugar: Int
 }
 
 struct DailyMacroSummary: Identifiable {
@@ -40,13 +42,16 @@ class NutritionViewModel: ObservableObject {
     @Published var searchResults: [FoodItem] = []
     
     func searchFood(query: String) {
-        // Mock search results
+        // Mock search results simulating a database/API
         let allFoods = [
-            FoodItem(name: "Chicken Breast (100g)", calories: 165, protein: 31, carbs: 0, fat: 3, fiber: 0),
-            FoodItem(name: "Brown Rice (1 cup)", calories: 216, protein: 5, carbs: 45, fat: 2, fiber: 4),
-            FoodItem(name: "Avocado (medium)", calories: 240, protein: 3, carbs: 12, fat: 22, fiber: 10),
-            FoodItem(name: "Greek Yogurt (200g)", calories: 120, protein: 20, carbs: 8, fat: 0, fiber: 0),
-            FoodItem(name: "Almonds (1 oz)", calories: 164, protein: 6, carbs: 6, fat: 14, fiber: 4)
+            FoodItem(name: "Chicken Breast (100g)", calories: 165, protein: 31, carbs: 0, fat: 3, fiber: 0, sodium: 74, sugar: 0),
+            FoodItem(name: "Brown Rice (1 cup)", calories: 216, protein: 5, carbs: 45, fat: 2, fiber: 4, sodium: 10, sugar: 1),
+            FoodItem(name: "Avocado (medium)", calories: 240, protein: 3, carbs: 12, fat: 22, fiber: 10, sodium: 14, sugar: 1),
+            FoodItem(name: "Greek Yogurt (200g)", calories: 120, protein: 20, carbs: 8, fat: 0, fiber: 0, sodium: 70, sugar: 6),
+            FoodItem(name: "Almonds (1 oz)", calories: 164, protein: 6, carbs: 6, fat: 14, fiber: 4, sodium: 1, sugar: 1),
+            FoodItem(name: "Banana (medium)", calories: 105, protein: 1, carbs: 27, fat: 0, fiber: 3, sodium: 1, sugar: 14),
+            FoodItem(name: "Salmon (100g)", calories: 208, protein: 20, carbs: 0, fat: 13, fiber: 0, sodium: 59, sugar: 0),
+            FoodItem(name: "Spinach (2 cups)", calories: 14, protein: 2, carbs: 2, fat: 0, fiber: 2, sodium: 48, sugar: 0)
         ]
         
         if query.isEmpty {
@@ -61,10 +66,18 @@ class NutritionViewModel: ObservableObject {
     @Published var targetCarbs = 250
     @Published var targetFat = 70
     
+    @Published var targetFiber = 35
+    @Published var targetSodium = 2300
+    @Published var targetSugar = 50
+    
     var totalCalories: Int { meals.map { $0.calories }.reduce(0, +) }
     var totalProtein: Int { meals.map { $0.protein }.reduce(0, +) }
     var totalCarbs: Int { meals.map { $0.carbs }.reduce(0, +) }
     var totalFat: Int { meals.map { $0.fat }.reduce(0, +) }
+    
+    var totalFiber: Int { meals.compactMap { $0.fiber }.reduce(0, +) }
+    var totalSodium: Int { meals.compactMap { $0.sodium }.reduce(0, +) }
+    var totalSugar: Int { meals.compactMap { $0.sugar }.reduce(0, +) }
     
     @Published var weeklyHistory: [DailyMacroSummary] = [
         DailyMacroSummary(dayName: "Mon", calories: 2300, protein: 170, carbs: 240, fat: 65),
@@ -161,6 +174,23 @@ struct NutritionScreen: View {
                             MacroRing(title: "Carbs", current: Double(viewModel.totalCarbs), target: Double(viewModel.targetCarbs), color: Color(hex: "#4CAF50"), suffix: "g")
                             Spacer()
                             MacroRing(title: "Fat", current: Double(viewModel.totalFat), target: Double(viewModel.targetFat), color: Color(hex: "#FFC107"), suffix: "g")
+                        }
+                    }
+                    .padding()
+                    .background(Color(hex: "#111111"))
+                    .cornerRadius(12)
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(hex: "#1A1A1A"), lineWidth: 1))
+                    
+                    // Micronutrient Summary
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Micronutrient Summary")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(.white)
+                        
+                        HStack(spacing: 20) {
+                            MicroSummaryItem(title: "Fiber", current: viewModel.totalFiber, target: viewModel.targetFiber, unit: "g")
+                            MicroSummaryItem(title: "Sodium", current: viewModel.totalSodium, target: viewModel.targetSodium, unit: "mg")
+                            MicroSummaryItem(title: "Sugar", current: viewModel.totalSugar, target: viewModel.targetSugar, unit: "g")
                         }
                     }
                     .padding()
@@ -382,6 +412,39 @@ struct MealRow: View {
     }
 }
 
+struct MicroSummaryItem: View {
+    let title: String
+    let current: Int
+    let target: Int
+    let unit: String
+    
+    var progress: Double { target > 0 ? min(Double(current) / Double(target), 1.0) : 0.0 }
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.system(size: 12))
+                .foregroundColor(Color(hex: "#888888"))
+            
+            ZStack(alignment: .leading) {
+                Rectangle()
+                    .fill(Color(hex: "#1A1A1A"))
+                    .frame(height: 4)
+                Rectangle()
+                    .fill(progress >= 1.0 && title == "Sodium" ? Color.red : Color(hex: "#FF6B35"))
+                    .frame(width: 60 * CGFloat(progress), height: 4)
+            }
+            .frame(width: 60)
+            .cornerRadius(2)
+            
+            Text("\(current) / \(target)\(unit)")
+                .font(.system(size: 10))
+                .foregroundColor(.white)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct MicroItem: View {
     let title: String
     let value: String
@@ -448,6 +511,8 @@ struct CustomMealModal: View {
                                         carbs = "\(item.carbs)"
                                         fat = "\(item.fat)"
                                         fiber = "\(item.fiber)"
+                                        sodium = "\(item.sodium)"
+                                        sugar = "\(item.sugar)"
                                         withAnimation { showSearch = false; searchQuery = "" }
                                     }) {
                                         HStack {
