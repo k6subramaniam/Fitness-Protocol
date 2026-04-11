@@ -124,6 +124,13 @@ service cloud.firestore {
              (data.createdAt is timestamp || data.createdAt is string);
     }
 
+    function isValidVO2Max(data) {
+      return data.keys().hasAll(['score', 'date']) &&
+             data.score is number &&
+             (data.date is timestamp || data.date is string) &&
+             (data.notes == null || data.notes is string);
+    }
+
     // ===============================================================
     // Rules
     // ===============================================================
@@ -172,6 +179,13 @@ service cloud.firestore {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) && isValidCustomExercise(request.resource.data);
         allow update: if isOwner(userId) && isValidCustomExercise(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /vo2Max/{entryId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidVO2Max(request.resource.data);
+        allow update: if isOwner(userId) && isValidVO2Max(request.resource.data);
         allow delete: if isOwner(userId);
       }
     }

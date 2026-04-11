@@ -25,9 +25,10 @@ import {
 } from 'recharts';
 import { useAuth } from '../context/AuthContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { collection, query, where, orderBy, onSnapshot, limit } from 'firebase/firestore';
+import { collection, query, where, orderBy, onSnapshot, limit, addDoc, serverTimestamp } from 'firebase/firestore';
 import { GoogleGenAI, Type } from "@google/genai";
 import ReactMarkdown from 'react-markdown';
+import { Plus, History as HistoryIcon, LineChart, Loader2 } from 'lucide-react';
 
 export default function Progress({ onBack }: { onBack: () => void }) {
   const { user, profile } = useAuth();
@@ -35,6 +36,10 @@ export default function Progress({ onBack }: { onBack: () => void }) {
   const [chartData, setChartData] = useState<any[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [aiAnalysis, setAiAnalysis] = useState<string | null>(null);
+  
+  const [vo2MaxHistory, setVo2MaxHistory] = useState<any[]>([]);
+  const [newVo2Score, setNewVo2Score] = useState('');
+  const [isSavingVo2, setIsSavingVo2] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -57,8 +62,43 @@ export default function Progress({ onBack }: { onBack: () => void }) {
       handleFirestoreError(error, OperationType.LIST, workoutsRef.path);
     });
 
-    return () => unsubscribe();
+    // Fetch VO2 Max history
+    const vo2Ref = collection(db, 'users', user.uid, 'vo2Max');
+    const vo2Q = query(vo2Ref, orderBy('date', 'asc'));
+    const unsubscribeVo2 = onSnapshot(vo2Q, (snapshot) => {
+      const data = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data(),
+        dateLabel: new Date(doc.data().date?.toDate?.() || doc.data().date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+      }));
+      setVo2MaxHistory(data);
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, vo2Ref.path);
+    });
+
+    return () => {
+      unsubscribe();
+      unsubscribeVo2();
+    };
   }, [user]);
+
+  const saveVo2Max = async () => {
+    if (!user || !newVo2Score || isSavingVo2) return;
+    setIsSavingVo2(true);
+    try {
+      const vo2Ref = collection(db, 'users', user.uid, 'vo2Max');
+      await addDoc(vo2Ref, {
+        score: Number(newVo2Score),
+        date: serverTimestamp(),
+        notes: 'Manual entry'
+      });
+      setNewVo2Score('');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `users/${user.uid}/vo2Max`);
+    } finally {
+      setIsSavingVo2(false);
+    }
+  };
 
   const generateAIAnalysis = async () => {
     if (!user || workoutHistory.length === 0) return;
@@ -242,6 +282,98 @@ export default function Progress({ onBack }: { onBack: () => void }) {
                 />
               </ComposedChart>
             </ResponsiveContainer>
+          </div>
+        </motion.section>
+
+        {/* VO2 Max Tracking */}
+        <motion.section 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.22 }}
+          className="bg-brand-surface rounded-[40px] p-8 border border-white/5 shadow-2xl relative overflow-hidden"
+        >
+          <div className="absolute top-0 right-0 w-32 h-32 bg-brand-green/5 rounded-full blur-3xl -mr-10 -mt-10" />
+          
+          <div className="flex justify-between items-center mb-8">
+            <div>
+              <h2 className="text-xs font-bold text-gray-500 uppercase tracking-[0.2em] flex items-center gap-2">
+                <LineChart className="w-3 h-3 text-brand-green" />
+                VO2 Max Trend
+              </h2>
+              <p className="text-[10px] text-gray-500 mt-1 font-medium">Cardiovascular fitness score</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-3 h-3 rounded-full bg-brand-green" />
+              <span className="text-[10px] font-bold text-white uppercase tracking-widest">Score</span>
+            </div>
+          </div>
+
+          <div className="h-48 w-full -ml-4 mb-8">
+            {vo2MaxHistory.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={vo2MaxHistory} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#ffffff05" vertical={false} />
+                  <XAxis 
+                    dataKey="dateLabel" 
+                    stroke="#ffffff20" 
+                    fontSize={10} 
+                    tickLine={false} 
+                    axisLine={false} 
+                    tick={{ fill: '#666', fontWeight: 'bold' }}
+                  />
+                  <YAxis 
+                    stroke="#ffffff20" 
+                    fontSize={10} 
+                    tickLine={false} 
+                    axisLine={false} 
+                    tick={{ fill: '#666', fontWeight: 'bold' }}
+                    domain={['dataMin - 5', 'dataMax + 5']}
+                  />
+                  <Tooltip 
+                    contentStyle={{ backgroundColor: '#1A1A1A', border: '1px solid #ffffff10', borderRadius: '24px', padding: '12px' }}
+                    itemStyle={{ color: '#fff', fontSize: '12px', fontWeight: 'bold' }}
+                    labelStyle={{ color: '#666', fontSize: '10px', fontWeight: 'bold', marginBottom: '4px' }}
+                  />
+                  <Area type="monotone" dataKey="score" stroke="none" fill="#34C759" fillOpacity={0.1} />
+                  <Line 
+                    type="monotone" 
+                    dataKey="score" 
+                    stroke="#34C759" 
+                    strokeWidth={4} 
+                    dot={{ r: 6, fill: '#34C759', strokeWidth: 3, stroke: '#121212' }} 
+                    activeDot={{ r: 8, fill: '#fff', stroke: '#34C759', strokeWidth: 4 }}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex flex-col items-center justify-center text-center space-y-3">
+                <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center">
+                  <HistoryIcon className="w-6 h-6 text-gray-600" />
+                </div>
+                <p className="text-xs text-gray-500">No VO2 Max data yet. Start logging to see trends.</p>
+              </div>
+            )}
+          </div>
+
+          <div className="flex gap-3">
+            <div className="flex-1 relative">
+              <input 
+                type="number" 
+                step="0.1"
+                value={newVo2Score}
+                onChange={(e) => setNewVo2Score(e.target.value)}
+                placeholder="Enter score (e.g. 45.5)"
+                className="w-full bg-black/40 border border-white/10 rounded-2xl py-4 px-5 text-sm text-white focus:border-brand-green outline-none transition-all placeholder:text-gray-700"
+              />
+            </div>
+            <button 
+              onClick={saveVo2Max}
+              disabled={!newVo2Score || isSavingVo2}
+              className="px-6 bg-brand-green text-black font-bold text-xs rounded-2xl shadow-lg shadow-brand-green/20 hover:scale-105 transition-all active:scale-95 disabled:opacity-30 flex items-center gap-2"
+            >
+              {isSavingVo2 ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+              Log
+            </button>
           </div>
         </motion.section>
 

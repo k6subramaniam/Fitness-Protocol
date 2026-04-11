@@ -9,12 +9,14 @@ import {
   Brain,
   Zap,
   Target,
-  Info
+  Info,
+  Loader2
 } from 'lucide-react';
 import { GoogleGenAI } from "@google/genai";
 import { useAuth } from '../context/AuthContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { collection, addDoc, query, orderBy, onSnapshot, limit, serverTimestamp } from 'firebase/firestore';
+import ReactMarkdown from 'react-markdown';
 
 interface Message {
   id: string;
@@ -22,6 +24,43 @@ interface Message {
   content: string;
   timestamp: any;
 }
+
+const ChatBubble = ({ msg, isLast }: { msg: Message; isLast: boolean }) => {
+  const isUser = msg.role === 'user';
+  
+  return (
+    <motion.div 
+      initial={{ opacity: 0, y: 10, scale: 0.95 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      className={`flex w-full ${isUser ? 'justify-end' : 'justify-start'}`}
+    >
+      <div className={`flex gap-3 max-w-[85%] ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
+        <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg ${
+          isUser ? 'bg-brand-orange text-white' : 'bg-brand-surface border border-white/10 text-white'
+        }`}>
+          {isUser ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
+        </div>
+        
+        <div className={`relative p-4 rounded-2xl text-sm leading-relaxed shadow-xl ${
+          isUser 
+            ? 'bg-brand-orange text-white rounded-tr-none' 
+            : 'bg-brand-surface text-gray-200 border border-white/5 rounded-tl-none'
+        }`}>
+          {isUser ? (
+            <p className="whitespace-pre-wrap">{msg.content}</p>
+          ) : (
+            <div className="prose prose-invert prose-xs max-w-none prose-p:leading-relaxed prose-pre:bg-black/50 prose-pre:p-3 prose-pre:rounded-xl">
+              <ReactMarkdown>{msg.content}</ReactMarkdown>
+            </div>
+          )}
+          <div className={`text-[8px] mt-2 opacity-50 font-bold uppercase tracking-widest ${isUser ? 'text-right' : 'text-left'}`}>
+            {msg.timestamp instanceof Date ? msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  );
+};
 
 export default function AICoach({ onBack }: { onBack: () => void }) {
   const { user, profile } = useAuth();
@@ -227,39 +266,24 @@ export default function AICoach({ onBack }: { onBack: () => void }) {
         ref={scrollRef}
         className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide"
       >
-        {messages.map((msg) => (
-          <motion.div 
-            key={msg.id}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-          >
-            <div className={`flex gap-3 max-w-[85%] ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-                msg.role === 'user' ? 'bg-brand-orange/20' : 'bg-white/10'
-              }`}>
-                {msg.role === 'user' ? <User className="w-4 h-4 text-brand-orange" /> : <Bot className="w-4 h-4 text-white" />}
-              </div>
-              <div className={`p-4 rounded-2xl text-sm leading-relaxed ${
-                msg.role === 'user' 
-                  ? 'bg-brand-orange text-white rounded-tr-none' 
-                  : 'bg-brand-surface text-gray-200 border border-white/5 rounded-tl-none'
-              }`}>
-                {msg.content}
-              </div>
-            </div>
-          </motion.div>
+        {messages.map((msg, idx) => (
+          <ChatBubble 
+            key={msg.id} 
+            msg={msg} 
+            isLast={idx === messages.length - 1} 
+          />
         ))}
         {isLoading && (
           <div className="flex justify-start">
             <div className="flex gap-3 max-w-[85%]">
-              <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
-                <Bot className="w-4 h-4 text-white" />
+              <div className="w-8 h-8 rounded-xl bg-brand-surface border border-white/10 flex items-center justify-center shadow-lg">
+                <Loader2 className="w-4 h-4 text-brand-orange animate-spin" />
               </div>
-              <div className="bg-brand-surface p-4 rounded-2xl rounded-tl-none border border-white/5 flex gap-1">
-                <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1 }} className="w-1.5 h-1.5 rounded-full bg-gray-500" />
-                <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1, delay: 0.2 }} className="w-1.5 h-1.5 rounded-full bg-gray-500" />
-                <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1, delay: 0.4 }} className="w-1.5 h-1.5 rounded-full bg-gray-500" />
+              <div className="bg-brand-surface p-4 rounded-2xl rounded-tl-none border border-white/5 flex gap-1.5 items-center">
+                <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1 }} className="w-1.5 h-1.5 rounded-full bg-brand-orange" />
+                <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1, delay: 0.2 }} className="w-1.5 h-1.5 rounded-full bg-brand-orange" />
+                <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1, delay: 0.4 }} className="w-1.5 h-1.5 rounded-full bg-brand-orange" />
+                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-2">Coach is thinking...</span>
               </div>
             </div>
           </div>

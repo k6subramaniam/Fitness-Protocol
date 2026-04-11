@@ -111,6 +111,17 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "restSeconds", "createdAt"]
+    },
+    "vo2Max": {
+      "title": "VO2 Max Entry",
+      "description": "Stores VO2 Max scores over time",
+      "type": "object",
+      "properties": {
+        "score": { "type": "number" },
+        "date": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string" }
+      },
+      "required": ["score", "date"]
     }
   },
   "firestore": {
@@ -141,6 +152,10 @@
     "/users/{userId}/customExercises/{exerciseId}": {
       "schema": "customExercises",
       "description": "User's custom exercises"
+    },
+    "/users/{userId}/vo2Max/{entryId}": {
+      "schema": "vo2Max",
+      "description": "User's VO2 Max history"
     }
   }
 }
