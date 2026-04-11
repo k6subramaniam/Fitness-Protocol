@@ -1,4 +1,6 @@
 import SwiftUI
+import AVFoundation
+
 // import FirebaseCore // Uncomment when Firebase SDK is added to the project
 
 // Dummy FirebaseApp for compilation without the SDK installed
@@ -12,7 +14,18 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
         FirebaseApp.configure()
+        requestCameraAccess()
         return true
+    }
+    
+    private func requestCameraAccess() {
+        AVCaptureDevice.requestAccess(for: .video) { granted in
+            if granted {
+                print("Camera access granted.")
+            } else {
+                print("Camera access denied. Body scan feature requires camera access to analyze body composition.")
+            }
+        }
     }
 }
 

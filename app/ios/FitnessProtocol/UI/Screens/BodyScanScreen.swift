@@ -14,10 +14,14 @@ public class BodyScanViewModel: ObservableObject {
     @Published public var currentDistance: Double = 2.0
     @Published public var hasFailures: Bool = false
     
+    @Published public var currentViewIndex: Int = 0
+    @Published public var totalViews: Int = 4
+    
     private var timer: Timer?
     private let viewsToCapture = ["Front", "Right Side", "Back", "Left Side"]
     
     public init() {
+        self.totalViews = viewsToCapture.count
         self.currentSummary = QCSummary(grade: .A, meters: [
             MeterResult(name: "Framing", score: 100, status: .OK),
             MeterResult(name: "Lighting", score: 90, status: .OK),
@@ -72,6 +76,7 @@ public class BodyScanViewModel: ObservableObject {
     }
     
     private func captureNextView(index: Int) {
+        currentViewIndex = index
         if index < viewsToCapture.count {
             withAnimation {
                 state = .capturing(view: viewsToCapture[index])
@@ -91,7 +96,7 @@ public class BodyScanViewModel: ObservableObject {
                     grade: self.currentSummary.grade == .D ? .C : self.currentSummary.grade, // Force valid grade for demo
                     method: "3D", scaleSource: "LiDAR",
                     fatMassKg: 11.2, ffmKg: 65.8, waistCm: 82.5, hipCm: 98.0, whr: 0.84,
-                    coachingText: "Your body fat is estimated at 14.5%. To continue leaning out, consider a slight caloric deficit of 200 kcal/day while maintaining protein intake."
+                    coachingText: "SCAN COMPLETE: Your Body Fat is 14.5% (Optimal). ACTION: To reach your 12% goal, prioritize 180g protein/day and increase NEAT by 2,000 steps. Your waist-to-hip ratio is excellent."
                 )
                 withAnimation {
                     self.state = .results(mockResult)
@@ -118,6 +123,7 @@ public struct BodyScanScreen: View {
                 
             case .capturing(let viewName):
                 cameraView
+                hudOverlay // Keep HUD visible to show pulsing button
                 capturingOverlay(viewName: viewName)
                 
             case .processing:
@@ -208,55 +214,103 @@ public struct BodyScanScreen: View {
             
             // Bottom: Capture Button
             Button(action: {
-                viewModel.initiateCapture()
+                if case .idle = viewModel.state {
+                    viewModel.initiateCapture()
+                }
             }) {
                 ZStack {
                     Circle()
                         .fill(viewModel.currentSummary.grade == .D ? LinearGradient(colors: [Color.surfaceDark], startPoint: .top, endPoint: .bottom) : Color.primaryGradient)
                         .frame(width: 64, height: 64)
+                        .scaleEffect(isPulsing && isCapturing ? 1.1 : 1.0)
                         .overlay(
                             Circle()
                                 .stroke(viewModel.currentSummary.grade == .D ? Color.textMuted : Color.clear, lineWidth: 2)
                         )
                     
-                    Image(systemName: "camera.fill")
+                    Image(systemName: isCapturing ? "stop.fill" : "camera.fill")
                         .font(.system(size: 24, weight: .bold))
                         .foregroundColor(viewModel.currentSummary.grade == .D ? Color.textMuted : .white)
                 }
             }
-            .disabled(viewModel.currentSummary.grade == .D)
+            .disabled(viewModel.currentSummary.grade == .D || isCapturing)
             .padding(.bottom, 32)
+            .onAppear {
+                if isCapturing {
+                    withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) {
+                        isPulsing = true
+                    }
+                }
+            }
+            .onChange(of: viewModel.state) { newState in
+                if case .capturing = newState {
+                    withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) {
+                        isPulsing = true
+                    }
+                } else {
+                    isPulsing = false
+                }
+            }
         }
+    }
+    
+    private var isCapturing: Bool {
+        if case .capturing = viewModel.state { return true }
+        return false
     }
     
     private func capturingOverlay(viewName: String) -> some View {
         VStack {
-            Spacer()
-            Text("Capturing \(viewName)...")
-                .font(FPTypography.h1)
-                .foregroundColor(.white)
-                .padding()
-                .background(Color.amoledBlack.opacity(0.7))
-                .cornerRadius(16)
-            
-            ZStack {
-                Circle()
-                    .stroke(Color.primaryOrange.opacity(0.3), lineWidth: 4)
-                    .frame(width: 80, height: 80)
-                
-                Circle()
-                    .stroke(Color.primaryOrange, lineWidth: 4)
-                    .frame(width: 80, height: 80)
-                    .scaleEffect(isPulsing ? 1.2 : 0.8)
-                    .opacity(isPulsing ? 0 : 1)
-                    .onAppear {
-                        withAnimation(.easeInOut(duration: 1.0).repeatForever(autoreverses: false)) {
-                            isPulsing = true
-                        }
-                    }
+            HStack {
+                Text("View \(viewModel.currentViewIndex + 1) of \(viewModel.totalViews)")
+                    .font(FPTypography.tiny)
+                    .foregroundColor(.white.opacity(0.7))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Color.black.opacity(0.5))
+                    .cornerRadius(20)
+                Spacer()
             }
-            .padding(.bottom, 64)
+            .padding(.horizontal, 20)
+            .padding(.top, 80)
+            
+            Spacer()
+            
+            VStack(spacing: 16) {
+                Text(viewName.uppercased())
+                    .font(.system(size: 48, weight: .black))
+                    .foregroundColor(.white)
+                    .tracking(4)
+                
+                Text("HOLD STEADY")
+                    .font(FPTypography.body)
+                    .foregroundColor(Color.primaryOrange)
+                    .tracking(2)
+            }
+            .padding(40)
+            .background(
+                RadialGradient(colors: [Color.primaryOrange.opacity(0.2), Color.clear], center: .center, startRadius: 0, endRadius: 200)
+            )
+            
+            Spacer()
+            
+            // Progress Bar
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Rectangle()
+                        .fill(Color.white.opacity(0.1))
+                        .frame(height: 4)
+                    
+                    Rectangle()
+                        .fill(Color.primaryOrange)
+                        .frame(width: geo.size.width * CGFloat(Double(viewModel.currentViewIndex + 1) / Double(viewModel.totalViews)), height: 4)
+                }
+            }
+            .frame(height: 4)
+            .padding(.horizontal, 40)
+            .padding(.bottom, 120)
         }
+        .background(Color.black.opacity(0.3))
     }
     
     private var processingOverlay: some View {
