@@ -1,0 +1,12 @@
+{
+  "session_id": "uuid-v4",
+  "user_id": "uuid-v4",
+  "device": { "platform": "iOS|Android", "model": "string", "os": "string" },
+  "camera": { "focal_px": number, "principal_point_px": [number, number], "fov_deg": number },
+  "depth": { "type": "LiDAR|ARCore|Marker|None", "conf": number, "dist_m": number, "sigma_m": number },
+  "qc_summary": { "grade": "A|B|C|D", "scores": { "lighting": int, "sharpness": int, "motion": int, "framing": int, "occlusion": int, "breath": int, "scale": int } },
+  "frames": ["frame_id"],
+  "method_decision": { "primary": "2D|3D|Hybrid", "fallback": "Navy|DensityBlend|None", "reason": "string" },
+  "inference_id": "uuid-v4",
+  "created_at": "ISO8601"
+}

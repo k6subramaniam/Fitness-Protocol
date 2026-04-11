@@ -1,0 +1,9 @@
+{
+  "frame_id": "uuid-v4",
+  "ts_ms": number,
+  "pose": { "detected": boolean, "angles": { "elbow_l": number, "elbow_r": number } },
+  "seg": { "iou_vs_prior": number, "person_conf": number },
+  "metrics": { "sharpness": number, "motion_mag": number, "illum_uniformity": number },
+  "distance_m": number,
+  "tag": { "apriltag_seen": boolean, "px_size": number }
+}

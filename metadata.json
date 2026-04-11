@@ -1,0 +1,5 @@
+{
+  "name": "Fitness Protocol AI",
+  "description": "A high-fidelity prototype of the Fitness Protocol AI mobile dashboard, featuring readiness tracking, workout logging, macro summaries, and body composition scan results.",
+  "requestFramePermissions": []
+}

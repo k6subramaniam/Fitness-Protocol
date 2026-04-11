@@ -1,0 +1,14 @@
+{
+  "inference_id": "uuid-v4",
+  "bf_percent": number,
+  "ci90": [number, number],
+  "fat_mass_kg": number,
+  "ffm_kg": number,
+  "anthro": { "waist_NIH_cm": number, "hip_cm": number, "neck_cm": number, "whr": number, "whtr": number },
+  "regionals": { "arms_fat_pct": number|null, "legs_fat_pct": number|null, "trunk_fat_pct": number|null },
+  "method": { "primary": "string", "secondary": "string" },
+  "qc_grade": "A|B|C|D",
+  "conditions_score": number,
+  "calibration_applied": boolean,
+  "calibration_offset": number|null
+}

@@ -1,0 +1,9 @@
+{
+  "app_name": "Fitness Protocol AI",
+  "bundle_id": "com.fitnessprotocol.app",
+  "ai_providers": { "primary": "gemini", "primary_model": "gemini-2.5-flash", "fallback": "openai", "fallback_model": "gpt-4o" },
+  "scan_config": { "target_distance_m": 2.10, "distance_tolerance_m": 0.15, "min_qc_grade_for_estimate": "C", "min_qc_grade_for_calibration": "B", "dxa_offset_confirmation_threshold_pp": 10.0, "max_inference_latency_ms": 5000, "max_memory_mb": 250, "max_model_size_mb": 20 },
+  "readiness_config": { "sleep_weight": 0.50, "hrv_weight": 0.30, "rhr_weight": 0.20, "deload_threshold": 60 },
+  "features": { "3d_scanning": false, "voice_coaching": false, "debug_mode": false, "performance_monitoring": true, "crash_reporting": true, "analytics": true },
+  "ui": { "primary_color": "#FF6B35", "background_color": "#000000", "surface_color": "#0A0A0A", "card_color": "#111111", "border_color": "#1A1A1A" }
+}

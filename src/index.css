@@ -1,0 +1,19 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  
+  --color-brand-orange: #FF6B35;
+  --color-brand-blue: #0A84FF;
+  --color-brand-green: #34A853;
+  --color-brand-dark: #121212;
+  --color-brand-surface: #1E1E1E;
+}
+
+body {
+  @apply bg-gray-50 dark:bg-brand-dark text-gray-900 dark:text-white font-sans antialiased selection:bg-brand-orange/30;
+}
