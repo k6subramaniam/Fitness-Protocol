@@ -12,28 +12,82 @@ import {
   Info
 } from 'lucide-react';
 import { GoogleGenAI } from "@google/genai";
+import { useAuth } from '../context/AuthContext';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { collection, addDoc, query, orderBy, onSnapshot, limit, serverTimestamp } from 'firebase/firestore';
 
 interface Message {
   id: string;
-  role: 'user' | 'assistant';
+  role: 'user' | 'model';
   content: string;
-  timestamp: Date;
+  timestamp: any;
 }
 
 export default function AICoach({ onBack }: { onBack: () => void }) {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: '1',
-      role: 'assistant',
-      content: "Hello! I'm your Protocol AI Coach. I can help you with your workout form, nutrition strategy, or explain your readiness data. What's on your mind today?",
-      timestamp: new Date()
-    }
-  ]);
+  const { user, profile } = useAuth();
+  const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+
+  const [recentWorkouts, setRecentWorkouts] = useState<any[]>([]);
+  const [recentMeals, setRecentMeals] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    // Fetch recent workouts for context
+    const workoutsRef = collection(db, 'users', user.uid, 'workouts');
+    const workoutsQ = query(workoutsRef, orderBy('date', 'desc'), limit(5));
+    const unsubscribeWorkouts = onSnapshot(workoutsQ, (snapshot) => {
+      setRecentWorkouts(snapshot.docs.map(doc => doc.data()));
+    });
+
+    // Fetch recent meals for context
+    const mealsRef = collection(db, 'users', user.uid, 'meals');
+    const mealsQ = query(mealsRef, orderBy('createdAt', 'desc'), limit(10));
+    const unsubscribeMeals = onSnapshot(mealsQ, (snapshot) => {
+      setRecentMeals(snapshot.docs.map(doc => doc.data()));
+    });
+
+    return () => {
+      unsubscribeWorkouts();
+      unsubscribeMeals();
+    };
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const chatsRef = collection(db, 'users', user.uid, 'chats');
+    const q = query(chatsRef, orderBy('timestamp', 'asc'), limit(50));
+    
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      if (snapshot.empty) {
+        setMessages([
+          {
+            id: 'welcome',
+            role: 'model',
+            content: "Hello! I'm your Protocol AI Coach. I can help you with your workout form, nutrition strategy, or explain your readiness data. What's on your mind today?",
+            timestamp: new Date()
+          }
+        ]);
+      } else {
+        const chatsData = snapshot.docs.map(doc => ({ 
+          id: doc.id, 
+          ...doc.data(),
+          timestamp: doc.data().timestamp?.toDate() || new Date()
+        } as Message));
+        setMessages(chatsData);
+      }
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, chatsRef.path);
+    });
+
+    return () => unsubscribe();
+  }, [user]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -42,26 +96,57 @@ export default function AICoach({ onBack }: { onBack: () => void }) {
   }, [messages]);
 
   const handleSend = async () => {
-    if (!input.trim() || isLoading) return;
+    if (!input.trim() || isLoading || !user) return;
 
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      role: 'user',
-      content: input,
-      timestamp: new Date()
-    };
-
-    setMessages(prev => [...prev, userMessage]);
+    const userMessageContent = input;
     setInput('');
     setIsLoading(true);
 
     try {
+      // 1. Save user message to Firestore
+      const chatsRef = collection(db, 'users', user.uid, 'chats');
+      try {
+        await addDoc(chatsRef, {
+          role: 'user',
+          content: userMessageContent,
+          timestamp: serverTimestamp()
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, chatsRef.path);
+      }
+
+      // 2. Prepare context from profile and recent data
+      const userContext = profile ? `
+        User Profile:
+        - Age: ${profile.age}
+        - Sex: ${profile.sex}
+        - Height: ${profile.height}cm
+        - Weight: ${profile.weight}kg
+        - Goal: ${profile.goal}
+        - Diet Plan: ${profile.dietPlan || 'Standard'}
+        - Advanced Workout Features: ${profile.advancedWorkoutFeatures ? 'Enabled' : 'Disabled'}
+        - Nutrition Goals: ${JSON.stringify(profile.preferences?.nutritionGoals)}
+        
+        Recent Workouts:
+        ${recentWorkouts.map(w => `- ${new Date(w.date?.toDate?.() || w.date).toLocaleDateString()}: ${w.exercises?.length} exercises, ${w.totalVolume}kg total volume`).join('\n')}
+        
+        Recent Meals:
+        ${recentMeals.map(m => `- ${m.name}: ${m.cals} cals`).join('\n')}
+      ` : '';
+
+      // 3. Get AI response
+      const chatHistory = messages.map(m => ({
+        role: m.role,
+        parts: [{ text: m.content }]
+      }));
+
       const response = await ai.models.generateContent({
         model: "gemini-3-flash-preview",
         contents: [
+          ...chatHistory,
           {
             role: "user",
-            parts: [{ text: input }]
+            parts: [{ text: userMessageContent }]
           }
         ],
         config: {
@@ -73,28 +158,36 @@ export default function AICoach({ onBack }: { onBack: () => void }) {
           3. Recovery and readiness (HRV, sleep, stress).
           4. Technical form cues for compound lifts.
           
+          ${userContext}
+          
           Keep responses concise and actionable. Use bullet points for lists. 
           If asked about medical advice, give a standard disclaimer but provide general fitness guidance.`
         }
       });
 
-      const assistantMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: response.text || "I'm sorry, I couldn't process that. Could you try rephrasing?",
-        timestamp: new Date()
-      };
+      const aiContent = response.text || "I'm sorry, I couldn't process that. Could you try rephrasing?";
 
-      setMessages(prev => [...prev, assistantMessage]);
+      // 4. Save AI response to Firestore
+      const aiChatsRef = collection(db, 'users', user.uid, 'chats');
+      try {
+        await addDoc(aiChatsRef, {
+          role: 'model',
+          content: aiContent,
+          timestamp: serverTimestamp()
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, aiChatsRef.path);
+      }
+
     } catch (error) {
       console.error("AI Error:", error);
-      const errorMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: "I'm having a bit of trouble connecting to my neural network. Please check your connection and try again.",
+      // Fallback local message if firestore or AI fails
+      setMessages(prev => [...prev, {
+        id: 'error',
+        role: 'model',
+        content: "I'm having a bit of trouble. Please check your connection and try again.",
         timestamp: new Date()
-      };
-      setMessages(prev => [...prev, errorMessage]);
+      }]);
     } finally {
       setIsLoading(false);
     }
@@ -178,7 +271,8 @@ export default function AICoach({ onBack }: { onBack: () => void }) {
         {[
           { icon: <Brain className="w-3 h-3" />, label: "Form Check" },
           { icon: <Zap className="w-3 h-3" />, label: "Recovery Tips" },
-          { icon: <Target className="w-3 h-3" />, label: "Macro Advice" }
+          { icon: <Target className="w-3 h-3" />, label: "Macro Advice" },
+          { icon: <Sparkles className="w-3 h-3" />, label: "Diet Protocol" }
         ].map((action, i) => (
           <button 
             key={i}

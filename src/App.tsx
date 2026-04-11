@@ -7,11 +7,12 @@ import Onboarding from './components/Onboarding';
 import NutritionTracker from './components/NutritionTracker';
 import Progress from './components/Progress';
 import Settings from './components/Settings';
+import Profile from './components/Profile';
 import DXACalibration from './components/DXACalibration';
 import Workout from './components/Workout';
 import AICoach from './components/AICoach';
 
-type View = 'onboarding' | 'dashboard' | 'nutrition' | 'progress' | 'settings' | 'dxa' | 'workout' | 'coach';
+type View = 'onboarding' | 'dashboard' | 'nutrition' | 'progress' | 'settings' | 'dxa' | 'workout' | 'coach' | 'profile';
 
 function AppContent() {
   const { user, profile, loading } = useAuth();
@@ -107,6 +108,18 @@ function AppContent() {
               className="h-full"
             >
               <Settings onBack={goBack} navigate={(v) => navigate(v as View)} />
+            </motion.div>
+          )}
+
+          {currentView === 'profile' && (
+            <motion.div
+              key="profile"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              className="h-full"
+            >
+              <Profile onBack={goBack} />
             </motion.div>
           )}
 

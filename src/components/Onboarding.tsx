@@ -10,10 +10,11 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
   const [step, setStep] = useState(0);
   const [formData, setFormData] = useState({
     age: '',
-    sex: 'Male',
+    sex: 'male',
     height: '',
     weight: '',
     goal: 'Hypertrophy',
+    dietPlan: 'Standard',
     dxaBodyFat: ''
   });
 
@@ -34,6 +35,8 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
         height: Number(formData.height),
         weight: Number(formData.weight),
         goal: formData.goal,
+        dietPlan: formData.dietPlan,
+        advancedWorkoutFeatures: true,
         dxaBodyFat: formData.dxaBodyFat ? Number(formData.dxaBodyFat) : null,
         isMetric: true,
         highContrast: false,
@@ -130,8 +133,9 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
                       onChange={(e) => setFormData({ ...formData, sex: e.target.value })}
                       className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-4 text-white focus:outline-none focus:border-brand-orange appearance-none backdrop-blur-md"
                     >
-                      <option className="bg-brand-dark">Male</option>
-                      <option className="bg-brand-dark">Female</option>
+                      <option className="bg-brand-dark" value="male">Male</option>
+                      <option className="bg-brand-dark" value="female">Female</option>
+                      <option className="bg-brand-dark" value="other">Other</option>
                     </select>
                   </div>
                 </div>
@@ -168,6 +172,25 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
                     <option className="bg-brand-dark">Fat Loss</option>
                     <option className="bg-brand-dark">Recomposition</option>
                     <option className="bg-brand-dark">Maintenance</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[10px] text-white/40 uppercase tracking-widest font-bold mb-1.5 block">Diet Plan</label>
+                  <select 
+                    value={formData.dietPlan}
+                    onChange={(e) => setFormData({ ...formData, dietPlan: e.target.value })}
+                    className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-4 text-white focus:outline-none focus:border-brand-orange appearance-none backdrop-blur-md"
+                  >
+                    <option className="bg-brand-dark">None</option>
+                    <option className="bg-brand-dark">Standard</option>
+                    <option className="bg-brand-dark">Paleo</option>
+                    <option className="bg-brand-dark">Keto (Standard)</option>
+                    <option className="bg-brand-dark">Keto (Cyclical)</option>
+                    <option className="bg-brand-dark">Keto (Targeted)</option>
+                    <option className="bg-brand-dark">Carb Cycling</option>
+                    <option className="bg-brand-dark">Intermittent Fasting</option>
+                    <option className="bg-brand-dark">Vegan</option>
+                    <option className="bg-brand-dark">Carnivore</option>
                   </select>
                 </div>
               </div>

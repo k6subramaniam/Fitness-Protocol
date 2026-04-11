@@ -8,7 +8,10 @@ import {
   Activity,
   Target,
   ArrowUpRight,
-  Info
+  Info,
+  Sparkles,
+  Brain,
+  Zap
 } from 'lucide-react';
 import { 
   ComposedChart, 
@@ -21,13 +24,17 @@ import {
   ResponsiveContainer 
 } from 'recharts';
 import { useAuth } from '../context/AuthContext';
-import { db } from '../lib/firebase';
-import { collection, query, where, orderBy, onSnapshot } from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { collection, query, where, orderBy, onSnapshot, limit } from 'firebase/firestore';
+import { GoogleGenAI, Type } from "@google/genai";
+import ReactMarkdown from 'react-markdown';
 
 export default function Progress({ onBack }: { onBack: () => void }) {
   const { user, profile } = useAuth();
   const [workoutHistory, setWorkoutHistory] = useState<any[]>([]);
   const [chartData, setChartData] = useState<any[]>([]);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [aiAnalysis, setAiAnalysis] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -46,10 +53,66 @@ export default function Progress({ onBack }: { onBack: () => void }) {
         exercises: w.exercises.length
       }));
       setChartData(transformed);
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, workoutsRef.path);
     });
 
     return () => unsubscribe();
   }, [user]);
+
+  const generateAIAnalysis = async () => {
+    if (!user || workoutHistory.length === 0) return;
+    setIsAnalyzing(true);
+    try {
+      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+      
+      // Extract data for key lifts across the entire history if possible, or at least the last 10 sessions
+      const keyLifts = ['deadlift', 'squat', 'bench press', 'overhead press'];
+      const liftTrends: Record<string, any[]> = {};
+      
+      workoutHistory.slice(-10).forEach(w => {
+        w.exercises.forEach((ex: any) => {
+          const name = ex.name.toLowerCase();
+          const matchedLift = keyLifts.find(kl => name.includes(kl));
+          
+          if (matchedLift) {
+            if (!liftTrends[matchedLift]) liftTrends[matchedLift] = [];
+            
+            const sessionVolume = ex.sets.reduce((acc: number, s: any) => acc + (s.weight * s.reps), 0);
+            const avgRpe = ex.sets.reduce((acc: number, s: any) => acc + (s.rpe || 0), 0) / ex.sets.length;
+            
+            liftTrends[matchedLift].push({
+              date: w.date,
+              volume: sessionVolume,
+              rpe: avgRpe
+            });
+          }
+        });
+      });
+
+      const response = await ai.models.generateContent({
+        model: "gemini-3.1-pro-preview",
+        contents: `Analyze the user's workout history with a focus on key compound lifts.
+          User Goal: ${profile?.goal}
+          Key Lift Trends (Last 10 sessions): ${JSON.stringify(liftTrends)}
+          Overall Session Volume (Last 5): ${JSON.stringify(workoutHistory.slice(-5).map(w => ({ date: w.date, totalVolume: w.totalVolume })))}
+          
+          Provide a structured report with these sections:
+          1. **Key Lift Analysis**: Specifically identify trends in volume and RPE for Deadlifts, Squats, or other major lifts found in the data. Mention if they are progressing or if RPE is climbing too high relative to volume.
+          2. **Recovery & Fatigue**: Advice based on the relationship between volume and RPE.
+          3. **Next Session Strategy**: Actionable suggestions for the next time these key lifts are performed.
+          
+          Keep the total response under 200 words and use a professional, data-driven coaching tone.`,
+      });
+
+      setAiAnalysis(response.text);
+    } catch (error) {
+      console.error("AI Analysis Error:", error);
+      setAiAnalysis("Unable to generate analysis at this time. Keep tracking your sessions to see trends.");
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
 
   // Mock adherence data for the last 28 days
   const adherence = Array.from({ length: 28 }).map((_, i) => {
@@ -180,6 +243,70 @@ export default function Progress({ onBack }: { onBack: () => void }) {
               </ComposedChart>
             </ResponsiveContainer>
           </div>
+        </motion.section>
+
+        {/* AI Performance Analysis */}
+        <motion.section
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.25 }}
+          className="bg-brand-surface rounded-[40px] p-8 border border-white/5 shadow-2xl relative overflow-hidden"
+        >
+          <div className="absolute top-0 right-0 w-32 h-32 bg-brand-orange/5 rounded-full blur-3xl -mr-10 -mt-10" />
+          
+          <div className="flex justify-between items-start mb-6">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-brand-orange/10 flex items-center justify-center">
+                <Brain className="w-5 h-5 text-brand-orange" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-white">Performance Analysis</h3>
+                <p className="text-[10px] text-gray-500 font-medium uppercase tracking-widest">AI Protocol Review</p>
+              </div>
+            </div>
+            <button 
+              onClick={generateAIAnalysis}
+              disabled={isAnalyzing || workoutHistory.length === 0}
+              className={`p-2 rounded-xl border transition-all ${
+                isAnalyzing 
+                  ? 'bg-brand-orange/20 border-brand-orange/20 text-brand-orange animate-pulse' 
+                  : 'bg-brand-orange/10 border-brand-orange/20 text-brand-orange hover:bg-brand-orange/20'
+              } disabled:opacity-30`}
+            >
+              <Sparkles className="w-4 h-4" />
+            </button>
+          </div>
+
+          {aiAnalysis ? (
+            <div className="space-y-4">
+              <div className="p-4 bg-white/5 rounded-2xl border border-white/5">
+                <div className="prose prose-invert prose-xs max-w-none text-gray-400 leading-relaxed">
+                  <ReactMarkdown>{aiAnalysis}</ReactMarkdown>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <div className="flex-1 p-3 bg-brand-green/10 rounded-xl border border-brand-green/20 flex items-center gap-2">
+                  <Zap className="w-3 h-3 text-brand-green" />
+                  <span className="text-[8px] font-bold text-brand-green uppercase tracking-widest">Recovery Ready</span>
+                </div>
+                <div className="flex-1 p-3 bg-brand-blue/10 rounded-xl border border-brand-blue/20 flex items-center gap-2">
+                  <Activity className="w-3 h-3 text-brand-blue" />
+                  <span className="text-[8px] font-bold text-brand-blue uppercase tracking-widest">Volume Optimized</span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="text-center py-4">
+              <p className="text-xs text-gray-500 mb-4">Analyze your last 5 sessions for personalized insights.</p>
+              <button 
+                onClick={generateAIAnalysis}
+                disabled={isAnalyzing || workoutHistory.length === 0}
+                className="px-6 py-2 bg-white/5 hover:bg-white/10 text-white text-[10px] font-bold rounded-xl border border-white/10 transition-all uppercase tracking-widest"
+              >
+                {isAnalyzing ? "Analyzing Trends..." : "Run Analysis"}
+              </button>
+            </div>
+          )}
         </motion.section>
 
         {/* Scan Comparison */}

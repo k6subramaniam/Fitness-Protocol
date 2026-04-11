@@ -10,6 +10,7 @@
         "displayName": { "type": "string" },
         "photoURL": { "type": "string" },
         "age": { "type": "number" },
+        "sex": { "type": "string", "enum": ["male", "female", "other"] },
         "height": { "type": "number" },
         "weight": { "type": "number" },
         "goal": { "type": "string" },
@@ -21,6 +22,11 @@
         "scanReminders": { "type": "boolean" },
         "appleHealthSync": { "type": "boolean" },
         "coachingVoice": { "type": "boolean" },
+        "dietPlan": { 
+          "type": "string", 
+          "enum": ["None", "Standard", "Paleo", "Keto (Standard)", "Keto (Cyclical)", "Keto (Targeted)", "Carb Cycling", "Intermittent Fasting", "Vegan", "Carnivore"] 
+        },
+        "advancedWorkoutFeatures": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email"]
@@ -38,6 +44,73 @@
         "durationSeconds": { "type": "number" }
       },
       "required": ["uid", "date"]
+    },
+    "meals": {
+      "title": "Meal Log",
+      "description": "Stores daily meal entries",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "food": { "type": "string" },
+        "cals": { "type": "number" },
+        "p": { "type": "number" },
+        "c": { "type": "number" },
+        "f": { "type": "number" },
+        "time": { "type": "string" },
+        "image": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "cals", "createdAt"]
+    },
+    "routines": {
+      "title": "Workout Routine",
+      "description": "Stores custom workout templates",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "exercises": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "exercises", "createdAt"]
+    },
+    "scans": {
+      "title": "Body Composition Scan",
+      "description": "Stores results from DXA or smartphone body scans",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "format": "date-time" },
+        "bodyFat": { "type": "number" },
+        "fatMass": { "type": "number" },
+        "leanMass": { "type": "number" },
+        "weight": { "type": "number" },
+        "qcGrade": { "type": "string", "enum": ["A", "B", "C", "D", "F"] },
+        "notes": { "type": "string" }
+      },
+      "required": ["date", "bodyFat", "qcGrade"]
+    },
+    "chats": {
+      "title": "AI Coach Chat",
+      "description": "Stores chat history with the AI Coach",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["user", "model"] },
+        "content": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["role", "content", "timestamp"]
+    },
+    "customExercises": {
+      "title": "Custom Exercise",
+      "description": "User-defined exercises not in the standard library",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "restSeconds": { "type": "number" },
+        "variations": { "type": "array" },
+        "instructions": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "restSeconds", "createdAt"]
     }
   },
   "firestore": {
@@ -48,6 +121,26 @@
     "/users/{userId}/workouts/{workoutId}": {
       "schema": "workouts",
       "description": "User's workout history"
+    },
+    "/users/{userId}/meals/{mealId}": {
+      "schema": "meals",
+      "description": "User's meal logs"
+    },
+    "/users/{userId}/routines/{routineId}": {
+      "schema": "routines",
+      "description": "User's saved routines"
+    },
+    "/users/{userId}/scans/{scanId}": {
+      "schema": "scans",
+      "description": "User's body scan history"
+    },
+    "/users/{userId}/chats/{chatId}": {
+      "schema": "chats",
+      "description": "User's chat history with AI Coach"
+    },
+    "/users/{userId}/customExercises/{exerciseId}": {
+      "schema": "customExercises",
+      "description": "User's custom exercises"
     }
   }
 }

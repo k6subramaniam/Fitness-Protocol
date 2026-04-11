@@ -1,10 +1,11 @@
 export interface Exercise {
   id: string;
   name: string;
-  sets: { id: string; weight: number; reps: number; rpe: number; isCompleted: boolean }[];
+  sets: { id: string; weight: number; reps: number; rpe: number; isCompleted: boolean; type?: 'normal' | 'drop' | 'failure' }[];
   restSeconds: number;
   variations: { id: string; name: string; formDetails: string }[];
   history: { id: string; date: string; sets: any[] }[];
+  technique?: 'normal' | 'dropset' | 'triset' | 'superset' | 'giantset';
 }
 
 export interface Routine {
@@ -320,6 +321,68 @@ export const WORKOUT_LIBRARY: Routine[] = [
     exercises: [
       { id: 'e65', name: 'Steady State Walk', sets: [{ id: 's65', weight: 0, reps: 1, rpe: 2, isCompleted: false }], restSeconds: 0, variations: [], history: [] },
       { id: 'e66', name: 'Light Swim', sets: [{ id: 's66', weight: 0, reps: 1, rpe: 3, isCompleted: false }], restSeconds: 0, variations: [], history: [] }
+    ]
+  },
+  {
+    id: 'lib-31',
+    name: 'Advanced Hypertrophy: Drop Set Madness',
+    description: 'A high-intensity session using drop sets to push past failure.',
+    tips: ['No rest during drop sets', 'Reduce weight by 20-30%', 'Focus on the burn'],
+    exercises: [
+      { 
+        id: 'e67', 
+        name: 'Lateral Raises', 
+        technique: 'dropset',
+        sets: [
+          { id: 's67-1', weight: 12, reps: 12, rpe: 8, isCompleted: false },
+          { id: 's67-2', weight: 12, reps: 12, rpe: 9, isCompleted: false },
+          { id: 's67-3', weight: 12, reps: 10, rpe: 10, isCompleted: false, type: 'normal' },
+          { id: 's67-4', weight: 8, reps: 12, rpe: 10, isCompleted: false, type: 'drop' },
+          { id: 's67-5', weight: 4, reps: 15, rpe: 10, isCompleted: false, type: 'drop' }
+        ], 
+        restSeconds: 60, variations: [], history: [] 
+      },
+      { 
+        id: 'e68', 
+        name: 'Leg Extensions', 
+        technique: 'dropset',
+        sets: [
+          { id: 's68-1', weight: 50, reps: 12, rpe: 8, isCompleted: false },
+          { id: 's68-2', weight: 50, reps: 12, rpe: 9, isCompleted: false },
+          { id: 's68-3', weight: 50, reps: 12, rpe: 10, isCompleted: false, type: 'normal' },
+          { id: 's68-4', weight: 35, reps: 12, rpe: 10, isCompleted: false, type: 'drop' }
+        ], 
+        restSeconds: 90, variations: [], history: [] 
+      }
+    ]
+  },
+  {
+    id: 'lib-32',
+    name: 'Advanced Upper: Triset Finisher',
+    description: 'Targeting the upper body with intense trisets for maximum density.',
+    tips: ['Move quickly between exercises', 'Maintain strict form', 'Breathe through the fatigue'],
+    exercises: [
+      { 
+        id: 'e69', 
+        name: 'DB Chest Press', 
+        technique: 'triset',
+        sets: Array(3).fill(0).map((_, i) => ({ id: `s69-${i}`, weight: 24, reps: 10, rpe: 8, isCompleted: false })), 
+        restSeconds: 0, variations: [], history: [] 
+      },
+      { 
+        id: 'e70', 
+        name: 'DB Rows', 
+        technique: 'triset',
+        sets: Array(3).fill(0).map((_, i) => ({ id: `s70-${i}`, weight: 24, reps: 10, rpe: 8, isCompleted: false })), 
+        restSeconds: 0, variations: [], history: [] 
+      },
+      { 
+        id: 'e71', 
+        name: 'DB Overhead Press', 
+        technique: 'triset',
+        sets: Array(3).fill(0).map((_, i) => ({ id: `s71-${i}`, weight: 16, reps: 10, rpe: 8, isCompleted: false })), 
+        restSeconds: 90, variations: [], history: [] 
+      }
     ]
   }
 ];

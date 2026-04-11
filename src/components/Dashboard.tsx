@@ -17,7 +17,7 @@ import {
   Zap
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { db } from '../lib/firebase';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { collection, query, where, orderBy, limit, onSnapshot } from 'firebase/firestore';
 
 export default function Dashboard({ navigate }: { navigate: (view: string) => void }) {
@@ -33,6 +33,8 @@ export default function Dashboard({ navigate }: { navigate: (view: string) => vo
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const workouts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       setRecentWorkouts(workouts);
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, workoutsRef.path);
     });
 
     return () => unsubscribe();
@@ -68,7 +70,7 @@ export default function Dashboard({ navigate }: { navigate: (view: string) => vo
             </p>
           </div>
           <button 
-            onClick={() => navigate('settings')}
+            onClick={() => navigate('profile')}
             className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center overflow-hidden"
           >
             {profile?.photoURL ? (

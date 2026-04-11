@@ -60,18 +60,68 @@ service cloud.firestore {
              data.uid == request.auth.uid &&
              isValidEmail(data.email) &&
              (data.displayName == null || data.displayName is string) &&
+             (data.goal == null || data.goal is string) &&
+             (data.sex == null || data.sex in ['male', 'female', 'other']) &&
              (data.age == null || data.age is number) &&
              (data.height == null || data.height is number) &&
              (data.weight == null || data.weight is number) &&
              (data.isMetric == null || data.isMetric is bool) &&
-             (data.highContrast == null || data.highContrast is bool);
+             (data.highContrast == null || data.highContrast is bool) &&
+             (data.dietPlan == null || data.dietPlan in ["None", "Standard", "Paleo", "Keto (Standard)", "Keto (Cyclical)", "Keto (Targeted)", "Carb Cycling", "Intermittent Fasting", "Vegan", "Carnivore"]) &&
+             (data.advancedWorkoutFeatures == null || data.advancedWorkoutFeatures is bool) &&
+             (data.dxaBodyFat == null || data.dxaBodyFat is number) &&
+             (data.photoURL == null || data.photoURL is string) &&
+             (data.createdAt == null || data.createdAt is timestamp || data.createdAt is string) &&
+             (data.preferences == null || data.preferences is map) &&
+             (data.notificationsEnabled == null || data.notificationsEnabled is bool) &&
+             (data.workoutReminders == null || data.workoutReminders is bool) &&
+             (data.scanReminders == null || data.scanReminders is bool) &&
+             (data.appleHealthSync == null || data.appleHealthSync is bool) &&
+             (data.coachingVoice == null || data.coachingVoice is bool);
     }
 
     function isValidWorkout(data) {
       return data.keys().hasAll(['uid', 'date', 'exercises']) &&
              data.uid == request.auth.uid &&
-             data.date is timestamp &&
+             (data.date is timestamp || data.date is string) &&
              data.exercises is list;
+    }
+
+    function isValidMeal(data) {
+      return data.keys().hasAll(['name', 'cals', 'createdAt']) &&
+             data.name is string &&
+             data.cals is number &&
+             (data.createdAt is timestamp || data.createdAt is string);
+    }
+
+    function isValidRoutine(data) {
+      return data.keys().hasAll(['name', 'exercises', 'createdAt']) &&
+             data.name is string &&
+             data.exercises is list &&
+             (data.createdAt is timestamp || data.createdAt is string);
+    }
+
+    function isValidScan(data) {
+      return data.keys().hasAll(['date', 'bodyFat', 'qcGrade']) &&
+             (data.date is timestamp || data.date is string) &&
+             data.bodyFat is number &&
+             data.qcGrade in ['A', 'B', 'C', 'D', 'F'];
+    }
+
+    function isValidChat(data) {
+      return data.keys().hasAll(['role', 'content', 'timestamp']) &&
+             data.role in ['user', 'model'] &&
+             data.content is string &&
+             (data.timestamp is timestamp || data.timestamp is string);
+    }
+
+    function isValidCustomExercise(data) {
+      return data.keys().hasAll(['name', 'restSeconds', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 &&
+             data.restSeconds is number &&
+             (data.variations == null || data.variations is list) &&
+             (data.instructions == null || data.instructions is string) &&
+             (data.createdAt is timestamp || data.createdAt is string);
     }
 
     // ===============================================================
@@ -87,6 +137,41 @@ service cloud.firestore {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) && isValidWorkout(request.resource.data);
         allow update: if isOwner(userId) && isValidWorkout(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /meals/{mealId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidMeal(request.resource.data);
+        allow update: if isOwner(userId) && isValidMeal(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /routines/{routineId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidRoutine(request.resource.data);
+        allow update: if isOwner(userId) && isValidRoutine(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /scans/{scanId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidScan(request.resource.data);
+        allow update: if isOwner(userId) && isValidScan(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /chats/{chatId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidChat(request.resource.data);
+        allow update: if isOwner(userId) && isValidChat(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /customExercises/{exerciseId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidCustomExercise(request.resource.data);
+        allow update: if isOwner(userId) && isValidCustomExercise(request.resource.data);
         allow delete: if isOwner(userId);
       }
     }

@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User, onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
-import { auth, db } from '../lib/firebase';
+import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 
 interface UserProfile {
   uid: string;
@@ -14,6 +14,20 @@ interface UserProfile {
   goal?: string;
   isMetric?: boolean;
   highContrast?: boolean;
+  sex?: string;
+  dietPlan?: string;
+  advancedWorkoutFeatures?: boolean;
+  createdAt?: string;
+  dxaBodyFat?: number;
+  preferences?: {
+    notifications?: boolean;
+    nutritionGoals?: {
+      cals: number;
+      p: number;
+      c: number;
+      f: number;
+    };
+  };
 }
 
 interface AuthContextType {
@@ -36,23 +50,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
       setUser(user);
-      
-      if (user) {
-        // Subscribe to profile changes
-        const profileRef = doc(db, 'users', user.uid);
-        const unsubscribeProfile = onSnapshot(profileRef, (doc) => {
-          if (doc.exists()) {
-            setProfile(doc.data() as UserProfile);
-          } else {
-            setProfile(null);
-          }
-          setLoading(false);
-        });
-
-        return () => unsubscribeProfile();
-      } else {
+      if (!user) {
         setProfile(null);
         setLoading(false);
       }
@@ -60,6 +60,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     return () => unsubscribeAuth();
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const profileRef = doc(db, 'users', user.uid);
+    const unsubscribeProfile = onSnapshot(profileRef, (doc) => {
+      if (doc.exists()) {
+        setProfile(doc.data() as UserProfile);
+      } else {
+        setProfile(null);
+      }
+      setLoading(false);
+    }, (error) => {
+      // Only handle error if user is still logged in
+      if (auth.currentUser) {
+        handleFirestoreError(error, OperationType.GET, profileRef.path);
+      }
+      setLoading(false);
+    });
+
+    return () => unsubscribeProfile();
+  }, [user]);
 
   return (
     <AuthContext.Provider value={{ user, profile, loading }}>
