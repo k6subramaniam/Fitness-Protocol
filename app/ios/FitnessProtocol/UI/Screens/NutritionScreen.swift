@@ -7,6 +7,19 @@ struct CustomMeal: Identifiable {
     let protein: Int
     let carbs: Int
     let fat: Int
+    let fiber: Int?
+    let sodium: Int?
+    let sugar: Int?
+}
+
+struct FoodItem: Identifiable {
+    let id = UUID()
+    let name: String
+    let calories: Int
+    let protein: Int
+    let carbs: Int
+    let fat: Int
+    let fiber: Int
 }
 
 struct DailyMacroSummary: Identifiable {
@@ -20,9 +33,28 @@ struct DailyMacroSummary: Identifiable {
 
 class NutritionViewModel: ObservableObject {
     @Published var meals: [CustomMeal] = [
-        CustomMeal(name: "Breakfast: Oatmeal & Eggs", calories: 450, protein: 30, carbs: 45, fat: 15),
-        CustomMeal(name: "Lunch: Chicken Salad", calories: 600, protein: 50, carbs: 20, fat: 25)
+        CustomMeal(name: "Breakfast: Oatmeal & Eggs", calories: 450, protein: 30, carbs: 45, fat: 15, fiber: 8, sodium: 250, sugar: 4),
+        CustomMeal(name: "Lunch: Chicken Salad", calories: 600, protein: 50, carbs: 20, fat: 25, fiber: 12, sodium: 450, sugar: 2)
     ]
+    
+    @Published var searchResults: [FoodItem] = []
+    
+    func searchFood(query: String) {
+        // Mock search results
+        let allFoods = [
+            FoodItem(name: "Chicken Breast (100g)", calories: 165, protein: 31, carbs: 0, fat: 3, fiber: 0),
+            FoodItem(name: "Brown Rice (1 cup)", calories: 216, protein: 5, carbs: 45, fat: 2, fiber: 4),
+            FoodItem(name: "Avocado (medium)", calories: 240, protein: 3, carbs: 12, fat: 22, fiber: 10),
+            FoodItem(name: "Greek Yogurt (200g)", calories: 120, protein: 20, carbs: 8, fat: 0, fiber: 0),
+            FoodItem(name: "Almonds (1 oz)", calories: 164, protein: 6, carbs: 6, fat: 14, fiber: 4)
+        ]
+        
+        if query.isEmpty {
+            searchResults = []
+        } else {
+            searchResults = allFoods.filter { $0.name.lowercased().contains(query.lowercased()) }
+        }
+    }
     
     @Published var targetCalories = 2400
     @Published var targetProtein = 180
@@ -49,8 +81,8 @@ class NutritionViewModel: ObservableObject {
     var avgCarbs: Int { weeklyHistory.map { $0.carbs }.reduce(0, +) / 7 }
     var avgFat: Int { weeklyHistory.map { $0.fat }.reduce(0, +) / 7 }
     
-    func addMeal(name: String, cals: Int, p: Int, c: Int, f: Int) {
-        meals.append(CustomMeal(name: name, calories: cals, protein: p, carbs: c, fat: f))
+    func addMeal(name: String, cals: Int, p: Int, c: Int, f: Int, fiber: Int? = nil, sodium: Int? = nil, sugar: Int? = nil) {
+        meals.append(CustomMeal(name: name, calories: cals, protein: p, carbs: c, fat: f, fiber: fiber, sodium: sodium, sugar: sugar))
     }
     
     func updateGoals(cals: Int, p: Int, c: Int, f: Int) {
@@ -159,7 +191,7 @@ struct NutritionScreen: View {
                         }
                         
                         ForEach(viewModel.meals) { meal in
-                            MealRow(name: meal.name, cals: meal.calories, p: meal.protein, c: meal.carbs, f: meal.fat)
+                            MealRow(meal: meal)
                             Divider().background(Color(hex: "#1A1A1A"))
                         }
                     }
@@ -300,36 +332,68 @@ struct QuickAddButton: View {
 }
 
 struct MealRow: View {
-    let name: String
-    let cals: Int
-    let p: Int
-    let c: Int
-    let f: Int
+    let meal: CustomMeal
+    @State private var isExpanded = false
     
     var body: some View {
         VStack(spacing: 8) {
             HStack {
-                Text(name)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.white)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(meal.name)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(.white)
+                    Text("Macros: P:\(meal.protein)g C:\(meal.carbs)g F:\(meal.fat)g")
+                        .font(.system(size: 10))
+                        .foregroundColor(Color(hex: "#888888"))
+                }
                 Spacer()
-                Text("\(cals) kcal")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(Color(hex: "#FF6B35"))
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text("\(meal.calories) kcal")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(Color(hex: "#FF6B35"))
+                    Button(action: { withAnimation { isExpanded.toggle() } }) {
+                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 10))
+                            .foregroundColor(Color(hex: "#888888"))
+                    }
+                }
             }
-            HStack {
-                Text("P: \(p)g")
-                    .font(.system(size: 12))
-                    .foregroundColor(Color(hex: "#2196F3"))
-                Spacer()
-                Text("C: \(c)g")
-                    .font(.system(size: 12))
-                    .foregroundColor(Color(hex: "#4CAF50"))
-                Spacer()
-                Text("F: \(f)g")
-                    .font(.system(size: 12))
-                    .foregroundColor(Color(hex: "#FFC107"))
+            
+            if isExpanded {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Micronutrients")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundColor(.white)
+                        .padding(.top, 4)
+                    
+                    HStack {
+                        MicroItem(title: "Fiber", value: "\(meal.fiber ?? 0)g")
+                        Spacer()
+                        MicroItem(title: "Sodium", value: "\(meal.sodium ?? 0)mg")
+                        Spacer()
+                        MicroItem(title: "Sugar", value: "\(meal.sugar ?? 0)g")
+                    }
+                    .padding(.vertical, 4)
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+struct MicroItem: View {
+    let title: String
+    let value: String
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.system(size: 10))
+                .foregroundColor(Color(hex: "#888888"))
+            Text(value)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(.white)
         }
     }
 }
@@ -343,24 +407,117 @@ struct CustomMealModal: View {
     @State private var protein = ""
     @State private var carbs = ""
     @State private var fat = ""
+    @State private var fiber = ""
+    @State private var sodium = ""
+    @State private var sugar = ""
+    
+    @State private var searchQuery = ""
+    @State private var showSearch = false
     
     var body: some View {
         NavigationView {
             ZStack {
                 Color(hex: "#000000").edgesIgnoringSafeArea(.all)
                 
-                VStack(spacing: 20) {
-                    inputField(title: "Meal Name", text: $name, isNumber: false)
-                    inputField(title: "Calories (kcal)", text: $calories, isNumber: true)
-                    inputField(title: "Protein (g)", text: $protein, isNumber: true)
-                    inputField(title: "Carbs (g)", text: $carbs, isNumber: true)
-                    inputField(title: "Fat (g)", text: $fat, isNumber: true)
+                VStack(spacing: 0) {
+                    // Search Bar
+                    HStack {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundColor(Color(hex: "#888888"))
+                        TextField("Search food library...", text: $searchQuery)
+                            .foregroundColor(.white)
+                            .onChange(of: searchQuery) { newValue in
+                                viewModel.searchFood(query: newValue)
+                                withAnimation { showSearch = !newValue.isEmpty }
+                            }
+                    }
+                    .padding()
+                    .background(Color(hex: "#111111"))
+                    .cornerRadius(12)
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(hex: "#1A1A1A"), lineWidth: 1))
+                    .padding(.bottom, 16)
+                    
+                    if showSearch {
+                        ScrollView {
+                            VStack(spacing: 12) {
+                                ForEach(viewModel.searchResults) { item in
+                                    Button(action: {
+                                        name = item.name
+                                        calories = "\(item.calories)"
+                                        protein = "\(item.protein)"
+                                        carbs = "\(item.carbs)"
+                                        fat = "\(item.fat)"
+                                        fiber = "\(item.fiber)"
+                                        withAnimation { showSearch = false; searchQuery = "" }
+                                    }) {
+                                        HStack {
+                                            VStack(alignment: .leading) {
+                                                Text(item.name)
+                                                    .font(.system(size: 14, weight: .semibold))
+                                                    .foregroundColor(.white)
+                                                Text("\(item.calories) kcal | P:\(item.protein)g C:\(item.carbs)g F:\(item.fat)g")
+                                                    .font(.system(size: 12))
+                                                    .foregroundColor(Color(hex: "#888888"))
+                                            }
+                                            Spacer()
+                                            Image(systemName: "plus.circle")
+                                                .foregroundColor(Color(hex: "#FF6B35"))
+                                        }
+                                        .padding()
+                                        .background(Color(hex: "#1A1A1A"))
+                                        .cornerRadius(12)
+                                    }
+                                }
+                            }
+                        }
+                        .frame(maxHeight: 200)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                    
+                    ScrollView {
+                        VStack(spacing: 20) {
+                            inputField(title: "Meal Name", text: $name, isNumber: false)
+                            
+                            HStack(spacing: 16) {
+                                inputField(title: "Calories", text: $calories, isNumber: true)
+                                inputField(title: "Protein", text: $protein, isNumber: true)
+                            }
+                            
+                            HStack(spacing: 16) {
+                                inputField(title: "Carbs", text: $carbs, isNumber: true)
+                                inputField(title: "Fat", text: $fat, isNumber: true)
+                            }
+                            
+                            Divider().background(Color(hex: "#1A1A1A")).padding(.vertical, 8)
+                            
+                            Text("Micronutrients (Optional)")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            
+                            HStack(spacing: 12) {
+                                inputField(title: "Fiber", text: $fiber, isNumber: true)
+                                inputField(title: "Sodium", text: $sodium, isNumber: true)
+                                inputField(title: "Sugar", text: $sugar, isNumber: true)
+                            }
+                        }
+                        .padding(.top, 16)
+                    }
                     
                     Spacer()
                     
                     Button(action: {
                         if let c = Int(calories), let p = Int(protein), let cb = Int(carbs), let f = Int(fat), !name.isEmpty {
-                            viewModel.addMeal(name: name, cals: c, p: p, c: cb, f: f)
+                            viewModel.addMeal(
+                                name: name, 
+                                cals: c, 
+                                p: p, 
+                                c: cb, 
+                                f: f, 
+                                fiber: Int(fiber), 
+                                sodium: Int(sodium), 
+                                sugar: Int(sugar)
+                            )
                             isPresented = false
                         }
                     }) {
@@ -374,10 +531,11 @@ struct CustomMealModal: View {
                             )
                             .cornerRadius(12)
                     }
+                    .padding(.top, 16)
                 }
                 .padding(24)
             }
-            .navigationTitle("Log Custom Meal")
+            .navigationTitle("Log Meal")
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarItems(trailing: Button("Cancel") { isPresented = false }.foregroundColor(Color(hex: "#FF6B35")))
         }

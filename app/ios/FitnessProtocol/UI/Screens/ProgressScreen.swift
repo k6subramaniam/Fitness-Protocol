@@ -12,6 +12,13 @@ public struct ProgressDataPoint: Identifiable {
 
 public struct ProgressScreen: View {
     @State private var showBadges = true
+    @State private var selectedDate: Date?
+    @State private var selectedMeasurement: String?
+    
+    var selectedPoint: ProgressDataPoint? {
+        guard let selectedDate else { return nil }
+        return data.first { Calendar.current.isDate($0.date, inSameDayAs: selectedDate) }
+    }
     
     let data: [ProgressDataPoint] = [
         ProgressDataPoint(date: Calendar.current.date(byAdding: .day, value: -28, to: Date())!, bf: 16.5, ciLower: 15.0, ciUpper: 18.0, grade: .B),
@@ -63,10 +70,25 @@ public struct ProgressScreen: View {
                                     QCGradeBadge(grade: item.grade, size: 16)
                                 }
                             }
+                            
+                            if let selectedPoint, selectedPoint.id == item.id {
+                                RuleMark(x: .value("Date", item.date))
+                                    .foregroundStyle(Color.white.opacity(0.2))
+                                    .offset(y: 0)
+                                    .zIndex(-1)
+                                
+                                PointMark(
+                                    x: .value("Date", item.date),
+                                    y: .value("BF%", item.bf)
+                                )
+                                .symbolSize(100)
+                                .foregroundStyle(Color.white)
+                            }
                         }
                     }
                     .frame(height: 250)
                     .chartYScale(domain: 10...20)
+                    .chartXSelection(value: $selectedDate)
                     .chartXAxis {
                         AxisMarks(values: .stride(by: .weekOfYear)) { value in
                             AxisGridLine().foregroundStyle(Color.border)
@@ -81,6 +103,31 @@ public struct ProgressScreen: View {
                                 .foregroundStyle(Color.textSecondary)
                         }
                     }
+                    .overlay {
+                        if let selectedPoint {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(selectedPoint.date, format: .dateTime.month().day().year())
+                                    .font(FPTypography.tiny)
+                                    .foregroundColor(Color.textMuted)
+                                HStack {
+                                    Text("Body Fat:")
+                                        .font(FPTypography.caption)
+                                        .foregroundColor(Color.textSecondary)
+                                    Text("\(selectedPoint.bf, specifier: "%.1f")%")
+                                        .font(FPTypography.bodyBold)
+                                        .foregroundColor(Color.primaryOrange)
+                                }
+                                Text("QC Grade: \(selectedPoint.grade.rawValue)")
+                                    .font(FPTypography.tiny)
+                                    .foregroundColor(Color.textSecondary)
+                            }
+                            .padding(12)
+                            .background(Color.surfaceDark.opacity(0.9))
+                            .cornerRadius(8)
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.white.opacity(0.1), lineWidth: 1))
+                            .offset(y: -100)
+                        }
+                    }
                 }
                 .fpCardStyle()
                 
@@ -92,18 +139,44 @@ public struct ProgressScreen: View {
                     
                     Chart {
                         BarMark(x: .value("Metric", "Waist"), y: .value("Value", 82.5))
-                            .foregroundStyle(Color.infoBlue)
+                            .foregroundStyle(selectedMeasurement == "Waist" ? Color.primaryOrange : Color.infoBlue)
                         BarMark(x: .value("Metric", "Hip"), y: .value("Value", 98.0))
-                            .foregroundStyle(Color.successGreen)
+                            .foregroundStyle(selectedMeasurement == "Hip" ? Color.primaryOrange : Color.successGreen)
                         BarMark(x: .value("Metric", "Neck"), y: .value("Value", 38.0))
-                            .foregroundStyle(Color.warningYellow)
+                            .foregroundStyle(selectedMeasurement == "Neck" ? Color.primaryOrange : Color.warningYellow)
                     }
                     .frame(height: 150)
+                    .chartXSelection(value: $selectedMeasurement)
                     .chartXAxis {
                         AxisMarks { _ in AxisValueLabel().foregroundStyle(Color.textSecondary) }
                     }
                     .chartYAxis {
                         AxisMarks { _ in AxisGridLine().foregroundStyle(Color.border); AxisValueLabel().foregroundStyle(Color.textSecondary) }
+                    }
+                    .overlay {
+                        if let selectedMeasurement {
+                            let value: Double = {
+                                switch selectedMeasurement {
+                                case "Waist": return 82.5
+                                case "Hip": return 98.0
+                                case "Neck": return 38.0
+                                default: return 0
+                                }
+                            }()
+                            
+                            VStack(spacing: 4) {
+                                Text(selectedMeasurement)
+                                    .font(FPTypography.tiny)
+                                    .foregroundColor(Color.textMuted)
+                                Text("\(value, specifier: "%.1f") cm")
+                                    .font(FPTypography.bodyBold)
+                                    .foregroundColor(.white)
+                            }
+                            .padding(8)
+                            .background(Color.surfaceDark.opacity(0.9))
+                            .cornerRadius(6)
+                            .offset(y: -60)
+                        }
                     }
                 }
                 .fpCardStyle()
