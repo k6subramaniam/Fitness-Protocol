@@ -21,6 +21,12 @@ public struct ExerciseHistoryEntry: Identifiable {
     public let sets: [WorkoutSet]
 }
 
+public enum Difficulty: String, CaseIterable {
+    case beginner = "Beginner"
+    case intermediate = "Intermediate"
+    case advanced = "Advanced"
+}
+
 public struct Exercise: Identifiable {
     public let id = UUID()
     public let name: String
@@ -28,6 +34,8 @@ public struct Exercise: Identifiable {
     public let restSeconds: Int
     public var variations: [ExerciseVariation] = []
     public var history: [ExerciseHistoryEntry] = []
+    public var difficulty: Difficulty = .beginner
+    public var instructions: String = ""
 }
 
 public struct Routine: Identifiable {
@@ -67,18 +75,20 @@ public class WorkoutViewModel: ObservableObject {
                 WorkoutSet(weight: 90, reps: 5, rpe: 7, isCompleted: true),
                 WorkoutSet(weight: 90, reps: 5, rpe: 8, isCompleted: true)
             ])
-        ]),
+        ], difficulty: .intermediate, instructions: "Keep your back straight, pull the bar close to your shins, and drive through your heels."),
         Exercise(name: "Pull-ups", sets: [
-            WorkoutSet(weight: 0, reps: 8, rpe: 8),
-            WorkoutSet(weight: 0, reps: 8, rpe: 8.5),
-            WorkoutSet(weight: 0, reps: 8, rpe: 9)
+            WorkoutSet(weight: 70, reps: 8, rpe: 8),
+            WorkoutSet(weight: 70, reps: 8, rpe: 8.5),
+            WorkoutSet(weight: 70, reps: 8, rpe: 9)
         ], restSeconds: 120, history: [
             ExerciseHistoryEntry(date: Date().addingTimeInterval(-86400 * 5), sets: [
                 WorkoutSet(weight: 0, reps: 6, rpe: 8, isCompleted: true),
                 WorkoutSet(weight: 0, reps: 6, rpe: 8, isCompleted: true)
             ])
-        ])
+        ], difficulty: .intermediate, instructions: "Pull your chest to the bar, focusing on engaging your lats and keeping your core tight.")
     ]
+    @Published public var allLibraryExercises: [Exercise] = ExerciseLibrary.intermediateExercises + ExerciseLibrary.advancedExercises
+    @Published public var showExerciseLibrary: Bool = false
     @Published public var isCompleted: Bool = false
     @Published public var coachingTips: [String] = []
     
@@ -91,6 +101,17 @@ public class WorkoutViewModel: ObservableObject {
     }
     
     public func completeSet(exerciseIndex: Int, setIndex: Int) {
+        let set = exercises[exerciseIndex].sets[setIndex]
+        
+        // Validation: weight and reps must be positive
+        if !set.isCompleted {
+            guard set.weight > 0, set.reps > 0 else {
+                let generator = UINotificationFeedbackGenerator()
+                generator.notificationOccurred(.error)
+                return
+            }
+        }
+        
         let wasCompleted = exercises[exerciseIndex].sets[setIndex].isCompleted
         exercises[exerciseIndex].sets[setIndex].isCompleted.toggle()
         
@@ -207,6 +228,12 @@ public class WorkoutViewModel: ObservableObject {
         self.showRoutineLibrary = false
         objectWillChange.send()
     }
+    
+    public func addExerciseToWorkout(_ exercise: Exercise) {
+        self.exercises.append(exercise)
+        self.showExerciseLibrary = false
+        objectWillChange.send()
+    }
 }
 
 public struct WorkoutScreen: View {
@@ -248,6 +275,16 @@ public struct WorkoutScreen: View {
                                         }
                                         .font(FPTypography.caption)
                                         .foregroundColor(Color.primaryOrange)
+                                    }
+                                    
+                                    Button(action: { viewModel.showExerciseLibrary = true }) {
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "plus.square.fill")
+                                            Text("Add Exercise")
+                                        }
+                                        .font(FPTypography.caption)
+                                        .foregroundColor(Color.primaryOrange)
+                                        .padding(.leading, 12)
                                     }
                                 }
                                 Spacer()
@@ -305,6 +342,9 @@ public struct WorkoutScreen: View {
         }
         .sheet(isPresented: $viewModel.showRoutineLibrary) {
             RoutineLibraryScreen(viewModel: viewModel)
+        }
+        .sheet(isPresented: $viewModel.showExerciseLibrary) {
+            ExerciseLibraryScreen(viewModel: viewModel)
         }
     }
     
@@ -478,12 +518,20 @@ private struct ExerciseCard: View {
                             .textFieldStyle(RoundedBorderTextFieldStyle())
                             .frame(width: 60)
                             .colorScheme(.dark)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 4)
+                                    .stroke(set.weight <= 0 ? Color.errorRed.opacity(0.5) : Color.clear, lineWidth: 1)
+                            )
                         
                         TextField("reps", value: $viewModel.exercises[exerciseIndex].sets[setIndex].reps, format: .number)
                             .keyboardType(.numberPad)
                             .textFieldStyle(RoundedBorderTextFieldStyle())
                             .frame(width: 60)
                             .colorScheme(.dark)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 4)
+                                    .stroke(set.reps <= 0 ? Color.errorRed.opacity(0.5) : Color.clear, lineWidth: 1)
+                            )
                         
                         Text(String(format: "%.1f", set.rpe))
                             .font(FPTypography.body)
@@ -775,6 +823,30 @@ struct ExerciseDetailScreen: View {
                 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
+                        // Difficulty & Instructions
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack {
+                                Text(exercise.difficulty.rawValue)
+                                    .font(FPTypography.caption)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 4)
+                                    .background(difficultyColor(exercise.difficulty).opacity(0.1))
+                                    .foregroundColor(difficultyColor(exercise.difficulty))
+                                    .cornerRadius(8)
+                                Spacer()
+                            }
+                            
+                            Text("Instructions")
+                                .font(FPTypography.h3)
+                                .foregroundColor(Color.textPrimary)
+                            
+                            Text(exercise.instructions.isEmpty ? "No instructions provided." : exercise.instructions)
+                                .font(FPTypography.body)
+                                .foregroundColor(Color.textSecondary)
+                                .lineSpacing(4)
+                        }
+                        .padding(.horizontal, 24)
+                        
                         // Stats Overview
                         HStack(spacing: 16) {
                             StatMiniCard(title: "Rest", value: "\(exercise.restSeconds)s", icon: "timer")
@@ -874,6 +946,125 @@ private struct StatMiniCard: View {
     }
 }
 
+    private func difficultyColor(_ difficulty: Difficulty) -> Color {
+        switch difficulty {
+        case .beginner: return Color.successGreen
+        case .intermediate: return Color.warningYellow
+        case .advanced: return Color.errorRed
+        }
+    }
+}
+
+struct ExerciseLibraryScreen: View {
+    @ObservedObject var viewModel: WorkoutViewModel
+    @Environment(\.dismiss) var dismiss
+    @State private var searchText = ""
+    @State private var selectedDifficulty: Difficulty? = nil
+    
+    var filteredExercises: [Exercise] {
+        viewModel.allLibraryExercises.filter { ex in
+            (searchText.isEmpty || ex.name.lowercased().contains(searchText.lowercased())) &&
+            (selectedDifficulty == nil || ex.difficulty == selectedDifficulty)
+        }
+    }
+    
+    var body: some View {
+        ZStack {
+            Color.amoledBlack.ignoresSafeArea()
+            
+            VStack(spacing: 0) {
+                HStack {
+                    Text("Exercise Library")
+                        .font(FPTypography.h1)
+                        .foregroundColor(Color.textPrimary)
+                    Spacer()
+                    Button(action: { dismiss() }) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 24))
+                            .foregroundColor(Color.textMuted)
+                    }
+                }
+                .padding(24)
+                
+                // Search & Filter
+                VStack(spacing: 16) {
+                    HStack {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundColor(Color.textMuted)
+                        TextField("Search exercises...", text: $searchText)
+                            .foregroundColor(.white)
+                            .colorScheme(.dark)
+                    }
+                    .padding()
+                    .background(Color.surfaceDark)
+                    .cornerRadius(12)
+                    
+                    HStack(spacing: 8) {
+                        ForEach(Difficulty.allCases, id: \.self) { diff in
+                            Button(action: {
+                                if selectedDifficulty == diff {
+                                    selectedDifficulty = nil
+                                } else {
+                                    selectedDifficulty = diff
+                                }
+                            }) {
+                                Text(diff.rawValue)
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(selectedDifficulty == diff ? difficultyColor(diff) : Color.surfaceDark)
+                                    .foregroundColor(selectedDifficulty == diff ? .white : Color.textSecondary)
+                                    .cornerRadius(8)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 16)
+                
+                ScrollView {
+                    VStack(spacing: 12) {
+                        ForEach(filteredExercises) { ex in
+                            Button(action: {
+                                viewModel.addExerciseToWorkout(ex)
+                            }) {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(ex.name)
+                                            .font(FPTypography.bodyBold)
+                                            .foregroundColor(.white)
+                                        Text(ex.difficulty.rawValue)
+                                            .font(.system(size: 10))
+                                            .foregroundColor(difficultyColor(ex.difficulty))
+                                    }
+                                    Spacer()
+                                    Image(systemName: "plus.circle")
+                                        .foregroundColor(Color.primaryOrange)
+                                }
+                                .padding()
+                                .background(Color.cardBackground)
+                                .cornerRadius(12)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12)
+                                        .stroke(Color.border, lineWidth: 1)
+                                )
+                            }
+                        }
+                    }
+                    .padding(24)
+                }
+            }
+        }
+    }
+    
+    private func difficultyColor(_ difficulty: Difficulty) -> Color {
+        switch difficulty {
+        case .beginner: return Color.successGreen
+        case .intermediate: return Color.warningYellow
+        case .advanced: return Color.errorRed
+        }
+    }
+}
 struct WorkoutScreen_Previews: PreviewProvider {
     static var previews: some View {
         WorkoutScreen()
