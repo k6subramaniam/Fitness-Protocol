@@ -1,0 +1,123 @@
+name: ML Validation Pipeline
+
+on:
+  push:
+    paths:
+      - 'ml/**'
+  pull_request:
+    paths:
+      - 'ml/**'
+
+jobs:
+  validate-ml:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Setup Python 3.9
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
+
+      - name: Install requirements
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch pandas numpy matplotlib seaborn scipy coremltools onnx onnx-tf tensorflow
+
+      - name: Generate synthetic data
+        run: |
+          python ml/data/synthetic/generate.py --output data_synth --n 200
+
+      - name: Train model (Quick Sanity)
+        run: |
+          python ml/training/train_v1_2d.py \
+            --train_csv data_synth/labels.csv \
+            --val_csv data_synth/labels.csv \
+            --root data_synth \
+            --outdir out \
+            --epochs 10 \
+            --batch_size 32
+
+      - name: Export to CoreML
+        run: |
+          python ml/export/to_coreml.py --model out/v1_2d.pt --output out/v1_2d.mlmodel
+
+      - name: Export to TFLite
+        run: |
+          python ml/export/to_tflite.py --model out/v1_2d.pt --outdir out
+
+      - name: Run Parity Test
+        run: |
+          python ml/eval/parity_test.py \
+            --pytorch out/v1_2d.pt \
+            --coreml out/v1_2d.mlmodel \
+            --tflite out/v1_2d_fp16.tflite
+
+      - name: Generate Harness Input (Inference on Synthetic Data)
+        run: |
+          cat << 'EOF' > generate_results.py
+          import os
+          import pandas as pd
+          import numpy as np
+          import torch
+          import sys
+          sys.path.append('ml/training')
+          from train_v1_2d import TinySilhouetteNet
+          from dataset import SilhouetteDataset
+
+          # Load model
+          model = TinySilhouetteNet()
+          model.load_state_dict(torch.load('out/v1_2d.pt', map_location='cpu'))
+          model.eval()
+
+          # Load dataset
+          df = pd.read_csv('data_synth/labels.csv')
+          dataset = SilhouetteDataset('data_synth/labels.csv', 'data_synth')
+
+          results = []
+          with torch.no_grad():
+              for i in range(len(dataset)):
+                  X, feats, y = dataset[i]
+                  mu, sigma = model(X.unsqueeze(0), feats.unsqueeze(0))
+                  
+                  row = df.iloc[i]
+                  bmi = row['bmi']
+                  bmi_bin = '<25' if bmi < 25 else ('25-30' if bmi < 30 else '>30')
+                  
+                  results.append({
+                      'subject_id': row['scan_id'],
+                      'bf_dxa_pct': row['bf_dxa_pct'],
+                      'bf_ai_pct': mu.item(),
+                      'bf_ai_sigma': sigma.item(),
+                      'qc_grade': np.random.choice(['A', 'B', 'C'], p=[0.7, 0.2, 0.1]),
+                      'sex': row['sex'],
+                      'bmi_bin': bmi_bin,
+                      'device_family': 'iPhone13,2',
+                      'skin_tone_bin': 'Type_III',
+                      'duplicate_group': f"dup_{i//2}" if i < 20 else np.nan
+                  })
+
+          res_df = pd.DataFrame(results)
+          res_df.to_csv('results.csv', index=False)
+          print("Generated results.csv for harness evaluation.")
+          EOF
+          python generate_results.py
+
+      - name: Run Evaluation Harness
+        run: |
+          python ml/eval/harness.py \
+            --input results.csv \
+            --output eval_output/ \
+            --synthetic
+
+      - name: Upload Artifacts
+        if: always()
+        uses: actions/upload-artifact@v3
+        with:
+          name: ml-validation-artifacts
+          path: |
+            eval_output/
+            out/v1_2d.mlmodel
+            out/v1_2d_fp16.tflite
+            out/training_summary.json

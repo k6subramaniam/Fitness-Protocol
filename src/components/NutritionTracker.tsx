@@ -1,11 +1,41 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { ChevronLeft, Plus, Utensils, Flame } from 'lucide-react';
+import { 
+  ChevronLeft, 
+  Plus, 
+  Utensils, 
+  Flame,
+  Search,
+  Camera,
+  ChevronRight,
+  Info,
+  Clock
+} from 'lucide-react';
 
 export default function NutritionTracker({ onBack }: { onBack: () => void }) {
   const meals = [
-    { id: 1, name: 'Breakfast', food: 'Oatmeal & Whey Protein', cals: 450, p: 45, c: 50, f: 8 },
-    { id: 2, name: 'Lunch', food: 'Chicken Breast & Rice', cals: 650, p: 55, c: 80, f: 12 },
+    { 
+      id: 1, 
+      name: 'Breakfast', 
+      food: 'Oatmeal & Whey Protein', 
+      cals: 450, 
+      p: 45, 
+      c: 50, 
+      f: 8,
+      time: '08:30 AM',
+      image: 'https://images.unsplash.com/photo-1517673132405-a56a62b18caf?q=80&w=400&auto=format&fit=crop'
+    },
+    { 
+      id: 2, 
+      name: 'Lunch', 
+      food: 'Chicken Breast & Rice', 
+      cals: 650, 
+      p: 55, 
+      c: 80, 
+      f: 12,
+      time: '01:15 PM',
+      image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=400&auto=format&fit=crop'
+    },
   ];
 
   return (
@@ -13,93 +43,173 @@ export default function NutritionTracker({ onBack }: { onBack: () => void }) {
       initial={{ opacity: 0, x: 20 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -20 }}
-      className="absolute inset-0 z-40 bg-gray-50 dark:bg-brand-dark flex flex-col"
+      className="absolute inset-0 z-40 bg-black flex flex-col"
     >
-      <header className="px-6 pt-12 pb-4 flex items-center justify-between border-b border-gray-200 dark:border-white/5">
+      <header className="px-6 pt-12 pb-6 flex items-center justify-between sticky top-0 bg-black/80 backdrop-blur-md z-10 border-b border-white/5">
         <div className="flex items-center gap-4">
-          <button onClick={onBack} className="w-10 h-10 rounded-full bg-white dark:bg-brand-surface flex items-center justify-center shadow-sm dark:shadow-none">
-            <ChevronLeft className="w-5 h-5 text-gray-900 dark:text-white" />
+          <button onClick={onBack} className="p-2 -ml-2 text-gray-400 hover:text-white transition-colors">
+            <ChevronLeft className="w-6 h-6" />
           </button>
-          <h1 className="text-xl font-display font-bold text-gray-900 dark:text-white">Nutrition</h1>
+          <h1 className="text-2xl font-display font-bold text-white tracking-tight">Nutrition</h1>
         </div>
-        <button className="w-10 h-10 rounded-full bg-brand-orange flex items-center justify-center text-white shadow-sm dark:shadow-none">
-          <Plus className="w-5 h-5" />
-        </button>
+        <div className="flex items-center gap-2">
+          <button className="p-2 text-gray-400 hover:text-white transition-colors">
+            <Search className="w-5 h-5" />
+          </button>
+          <button className="w-10 h-10 rounded-2xl bg-brand-orange flex items-center justify-center text-white shadow-lg shadow-brand-orange/20">
+            <Plus className="w-5 h-5" />
+          </button>
+        </div>
       </header>
 
-      <div className="p-6 flex-1 overflow-y-auto space-y-6">
+      <div className="flex-1 overflow-y-auto p-6 space-y-8 pb-32 scrollbar-hide">
         
-        {/* Daily Summary */}
-        <div className="bg-white dark:bg-brand-surface rounded-3xl p-6 border border-gray-200 dark:border-white/5 shadow-sm dark:shadow-none">
-          <div className="flex justify-between items-end mb-6">
+        {/* Daily Summary Card */}
+        <motion.section 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-brand-surface rounded-[40px] p-8 border border-white/5 shadow-2xl relative overflow-hidden"
+        >
+          <div className="absolute top-0 right-0 w-32 h-32 bg-brand-orange/5 rounded-full blur-3xl -mr-10 -mt-10" />
+          
+          <div className="flex justify-between items-start mb-8">
             <div>
-              <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Calories</h2>
-              <div className="flex items-baseline gap-1">
-                <span className="text-4xl font-display font-bold text-gray-900 dark:text-white">1,100</span>
-                <span className="text-gray-500">/ 2,400</span>
+              <h2 className="text-xs font-bold text-gray-500 uppercase tracking-[0.2em] flex items-center gap-2 mb-2">
+                <Flame className="w-3 h-3 text-brand-orange" />
+                Daily Energy
+              </h2>
+              <div className="flex items-baseline gap-2">
+                <span className="text-5xl font-display font-bold text-white tracking-tighter">1,100</span>
+                <span className="text-sm text-gray-500 font-bold uppercase tracking-widest">/ 2,400 kcal</span>
               </div>
             </div>
-            <div className="w-12 h-12 rounded-full bg-brand-orange/10 flex items-center justify-center">
-              <Flame className="w-6 h-6 text-brand-orange" />
+            <div className="w-14 h-14 rounded-2xl bg-brand-orange/10 flex items-center justify-center">
+              <Camera className="w-6 h-6 text-brand-orange" />
             </div>
+          </div>
+
+          <div className="space-y-6">
+            <div>
+              <div className="flex justify-between text-[10px] font-bold uppercase tracking-widest mb-2">
+                <span className="text-gray-500">Protein</span>
+                <span className="text-brand-blue">100g / 180g</span>
+              </div>
+              <div className="h-2 w-full bg-black/40 rounded-full overflow-hidden">
+                <motion.div 
+                  initial={{ width: 0 }}
+                  animate={{ width: '55%' }}
+                  className="h-full bg-brand-blue rounded-full"
+                />
+              </div>
+            </div>
+            <div>
+              <div className="flex justify-between text-[10px] font-bold uppercase tracking-widest mb-2">
+                <span className="text-gray-500">Carbs</span>
+                <span className="text-brand-orange">130g / 250g</span>
+              </div>
+              <div className="h-2 w-full bg-black/40 rounded-full overflow-hidden">
+                <motion.div 
+                  initial={{ width: 0 }}
+                  animate={{ width: '52%' }}
+                  className="h-full bg-brand-orange rounded-full"
+                />
+              </div>
+            </div>
+            <div>
+              <div className="flex justify-between text-[10px] font-bold uppercase tracking-widest mb-2">
+                <span className="text-gray-500">Fats</span>
+                <span className="text-yellow-500">20g / 65g</span>
+              </div>
+              <div className="h-2 w-full bg-black/40 rounded-full overflow-hidden">
+                <motion.div 
+                  initial={{ width: 0 }}
+                  animate={{ width: '30%' }}
+                  className="h-full bg-yellow-500 rounded-full"
+                />
+              </div>
+            </div>
+          </div>
+        </motion.section>
+
+        {/* Meal Log */}
+        <div className="space-y-6">
+          <div className="flex justify-between items-center px-2">
+            <h2 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-[0.2em]">Today's Log</h2>
+            <button className="text-brand-orange text-xs font-bold">View History</button>
           </div>
 
           <div className="space-y-4">
-            <div>
-              <div className="flex justify-between text-sm mb-1">
-                <span className="text-gray-600 dark:text-gray-300">Protein (100/180g)</span>
-                <span className="text-brand-blue font-medium">80g left</span>
-              </div>
-              <div className="h-2 w-full bg-gray-100 dark:bg-black/50 rounded-full overflow-hidden">
-                <div className="h-full bg-brand-blue w-[55%] rounded-full" />
-              </div>
-            </div>
-            <div>
-              <div className="flex justify-between text-sm mb-1">
-                <span className="text-gray-600 dark:text-gray-300">Carbs (130/250g)</span>
-                <span className="text-brand-orange font-medium">120g left</span>
-              </div>
-              <div className="h-2 w-full bg-gray-100 dark:bg-black/50 rounded-full overflow-hidden">
-                <div className="h-full bg-brand-orange w-[52%] rounded-full" />
-              </div>
-            </div>
-            <div>
-              <div className="flex justify-between text-sm mb-1">
-                <span className="text-gray-600 dark:text-gray-300">Fats (20/65g)</span>
-                <span className="text-yellow-500 font-medium">45g left</span>
-              </div>
-              <div className="h-2 w-full bg-gray-100 dark:bg-black/50 rounded-full overflow-hidden">
-                <div className="h-full bg-yellow-500 w-[30%] rounded-full" />
-              </div>
-            </div>
-          </div>
-        </div>
+            {meals.map((meal, index) => (
+              <motion.div 
+                key={meal.id}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.1 }}
+                className="bg-brand-surface rounded-[32px] overflow-hidden border border-white/5 shadow-2xl group"
+              >
+                <div className="relative h-32 w-full">
+                  <img 
+                    src={meal.image} 
+                    alt={meal.name} 
+                    className="w-full h-full object-cover opacity-60 group-hover:scale-105 transition-transform duration-500"
+                    referrerPolicy="no-referrer"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-brand-surface via-brand-surface/40 to-transparent" />
+                  <div className="absolute top-4 right-4">
+                    <div className="px-3 py-1 bg-black/40 backdrop-blur-md rounded-full border border-white/10 text-[10px] font-bold text-white uppercase tracking-widest flex items-center gap-1.5">
+                      <Clock className="w-3 h-3 text-brand-orange" />
+                      {meal.time}
+                    </div>
+                  </div>
+                  <div className="absolute bottom-4 left-6">
+                    <h3 className="text-xl font-display font-bold text-white tracking-tight">{meal.name}</h3>
+                    <p className="text-xs text-gray-400 font-medium">{meal.food}</p>
+                  </div>
+                </div>
 
-        {/* Meal Log */}
-        <div>
-          <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-4">Today's Log</h2>
-          <div className="space-y-3">
-            {meals.map(meal => (
-              <div key={meal.id} className="bg-white dark:bg-brand-surface p-4 rounded-2xl border border-gray-200 dark:border-white/5 flex items-center gap-4 shadow-sm dark:shadow-none">
-                <div className="w-12 h-12 rounded-full bg-gray-50 dark:bg-black/50 flex items-center justify-center shrink-0">
-                  <Utensils className="w-5 h-5 text-gray-500 dark:text-gray-400" />
-                </div>
-                <div className="flex-1">
-                  <div className="flex justify-between items-start">
-                    <h3 className="font-medium text-gray-900 dark:text-white">{meal.name}</h3>
-                    <span className="text-brand-orange font-medium text-sm">{meal.cals} kcal</span>
+                <div className="p-6 flex items-center justify-between">
+                  <div className="flex gap-6">
+                    <div>
+                      <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">P</p>
+                      <p className="text-sm font-bold text-white">{meal.p}g</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">C</p>
+                      <p className="text-sm font-bold text-white">{meal.c}g</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">F</p>
+                      <p className="text-sm font-bold text-white">{meal.f}g</p>
+                    </div>
                   </div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{meal.food}</p>
-                  <div className="flex gap-3 mt-2 text-xs text-gray-500">
-                    <span>P: {meal.p}g</span>
-                    <span>C: {meal.c}g</span>
-                    <span>F: {meal.f}g</span>
+                  <div className="text-right">
+                    <p className="text-xl font-display font-bold text-brand-orange">{meal.cals}</p>
+                    <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Calories</p>
                   </div>
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>
+
+        {/* Quick Add Section */}
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+          className="bg-white/5 rounded-[32px] p-8 border border-white/5 border-dashed text-center space-y-4"
+        >
+          <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mx-auto">
+            <Utensils className="w-8 h-8 text-gray-600" />
+          </div>
+          <div>
+            <h3 className="text-lg font-bold text-white">Missing a meal?</h3>
+            <p className="text-sm text-gray-500 mt-1">Quickly log your snacks or water intake.</p>
+          </div>
+          <button className="px-8 py-3 bg-white/10 text-white text-xs font-bold rounded-2xl hover:bg-white/20 transition-all">
+            Quick Log
+          </button>
+        </motion.div>
 
       </div>
     </motion.div>

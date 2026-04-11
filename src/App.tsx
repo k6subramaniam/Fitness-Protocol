@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { AnimatePresence } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import Dashboard from './components/Dashboard';
 import Onboarding from './components/Onboarding';
 import NutritionTracker from './components/NutritionTracker';
 import Progress from './components/Progress';
 import Settings from './components/Settings';
 import DXACalibration from './components/DXACalibration';
+import Workout from './components/Workout';
+import AICoach from './components/AICoach';
 
-type View = 'onboarding' | 'dashboard' | 'nutrition' | 'progress' | 'settings' | 'dxa';
+type View = 'onboarding' | 'dashboard' | 'nutrition' | 'progress' | 'settings' | 'dxa' | 'workout' | 'coach';
 
 export default function App() {
   const [currentView, setCurrentView] = useState<View>('onboarding');
@@ -22,27 +24,99 @@ export default function App() {
         
         <AnimatePresence mode="wait">
           {currentView === 'onboarding' && (
-            <Onboarding key="onboarding" onComplete={() => navigate('dashboard')} />
+            <motion.div
+              key="onboarding"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="h-full"
+            >
+              <Onboarding onComplete={() => navigate('dashboard')} />
+            </motion.div>
           )}
           
           {currentView === 'dashboard' && (
-            <Dashboard key="dashboard" navigate={(v) => navigate(v as View)} />
+            <motion.div
+              key="dashboard"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="h-full"
+            >
+              <Dashboard navigate={(v) => navigate(v as View)} />
+            </motion.div>
           )}
 
           {currentView === 'nutrition' && (
-            <NutritionTracker key="nutrition" onBack={goBack} />
+            <motion.div
+              key="nutrition"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              className="h-full"
+            >
+              <NutritionTracker onBack={goBack} />
+            </motion.div>
           )}
 
           {currentView === 'progress' && (
-            <Progress key="progress" onBack={goBack} />
+            <motion.div
+              key="progress"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              className="h-full"
+            >
+              <Progress onBack={goBack} />
+            </motion.div>
           )}
 
           {currentView === 'settings' && (
-            <Settings key="settings" onBack={goBack} navigate={(v) => navigate(v as View)} />
+            <motion.div
+              key="settings"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              className="h-full"
+            >
+              <Settings onBack={goBack} navigate={(v) => navigate(v as View)} />
+            </motion.div>
           )}
 
           {currentView === 'dxa' && (
-            <DXACalibration key="dxa" onBack={() => navigate('settings')} />
+            <motion.div
+              key="dxa"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              className="h-full"
+            >
+              <DXACalibration onBack={() => navigate('settings')} />
+            </motion.div>
+          )}
+
+          {currentView === 'workout' && (
+            <motion.div
+              key="workout"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              className="h-full"
+            >
+              <Workout onBack={goBack} />
+            </motion.div>
+          )}
+
+          {currentView === 'coach' && (
+            <motion.div
+              key="coach"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="h-full"
+            >
+              <AICoach onBack={goBack} />
+            </motion.div>
           )}
         </AnimatePresence>
 
