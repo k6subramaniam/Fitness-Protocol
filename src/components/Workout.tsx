@@ -19,6 +19,9 @@ import {
 } from 'lucide-react';
 
 import { WORKOUT_LIBRARY, Routine as LibraryRoutine } from '../data/workoutLibrary';
+import { useAuth } from '../context/AuthContext';
+import { db } from '../lib/firebase';
+import { collection, addDoc, query, where, getDocs, orderBy, onSnapshot, doc, setDoc } from 'firebase/firestore';
 
 interface WorkoutSet {
   id: string;
@@ -58,6 +61,7 @@ interface Routine {
 }
 
 export default function Workout({ onBack }: { onBack: () => void }) {
+  const { user } = useAuth();
   const [isCompleted, setIsCompleted] = useState(false);
   const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
   const [showRoutineLibrary, setShowRoutineLibrary] = useState(false);
@@ -79,48 +83,36 @@ export default function Workout({ onBack }: { onBack: () => void }) {
         { id: 'v1', name: 'Sumo Deadlift', formDetails: 'Wide stance, toes pointed out, vertical torso.' },
         { id: 'v2', name: 'Romanian Deadlift', formDetails: 'Hinge at hips, slight knee bend, feel the stretch in hamstrings.' }
       ],
-      history: [
-        {
-          id: 'h1',
-          date: 'Apr 4, 2026',
-          sets: [
-            { id: 'hs1', weight: 95, reps: 5, rpe: 7, isCompleted: true },
-            { id: 'hs2', weight: 95, reps: 5, rpe: 7.5, isCompleted: true }
-          ]
-        }
-      ]
+      history: []
     },
     {
       id: '2',
       name: 'Pull-ups',
       restSeconds: 120,
       sets: [
-        { id: 's4', weight: 0, reps: 8, rpe: 8, isCompleted: false },
-        { id: 's5', weight: 0, reps: 8, rpe: 9, isCompleted: false }
+        { id: 's4', weight: 70, reps: 8, rpe: 8, isCompleted: false },
+        { id: 's5', weight: 70, reps: 8, rpe: 9, isCompleted: false },
+        { id: 's6', weight: 70, reps: 8, rpe: 9.5, isCompleted: false }
       ],
       variations: [],
-      history: [
-        {
-          id: 'h2',
-          date: 'Apr 6, 2026',
-          sets: [
-            { id: 'hs3', weight: 0, reps: 6, rpe: 8, isCompleted: true }
-          ]
-        }
-      ]
+      history: []
     }
   ]);
 
-  const [savedRoutines, setSavedRoutines] = useState<Routine[]>([
-    {
-      id: 'r1',
-      name: 'Powerlifting A',
-      exercises: [
-        { id: 'e1', name: 'Squat', sets: [{ id: 'rs1', weight: 140, reps: 5, rpe: 8, isCompleted: false }], restSeconds: 180, variations: [], history: [] },
-        { id: 'e2', name: 'Bench Press', sets: [{ id: 'rs2', weight: 100, reps: 5, rpe: 8, isCompleted: false }], restSeconds: 120, variations: [], history: [] }
-      ]
-    }
-  ]);
+  const [savedRoutines, setSavedRoutines] = useState<Routine[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    // Fetch saved routines
+    const routinesRef = collection(db, 'users', user.uid, 'routines');
+    const unsubscribeRoutines = onSnapshot(routinesRef, (snapshot) => {
+      const routines = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Routine));
+      setSavedRoutines(routines);
+    });
+
+    return () => unsubscribeRoutines();
+  }, [user]);
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -170,13 +162,40 @@ export default function Workout({ onBack }: { onBack: () => void }) {
     setExercises(newExercises);
   };
 
-  const saveAsRoutine = () => {
+  const saveAsRoutine = async () => {
+    if (!user) return;
     const name = `Custom Routine ${savedRoutines.length + 1}`;
     const routineExercises = exercises.map(ex => ({
       ...ex,
       sets: ex.sets.map(s => ({ ...s, isCompleted: false }))
     }));
-    setSavedRoutines([...savedRoutines, { id: Math.random().toString(36).substr(2, 9), name, exercises: routineExercises }]);
+    
+    try {
+      await addDoc(collection(db, 'users', user.uid, 'routines'), {
+        name,
+        exercises: routineExercises,
+        createdAt: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error("Error saving routine:", error);
+    }
+  };
+
+  const finishWorkout = async () => {
+    if (!user) return;
+    
+    try {
+      await addDoc(collection(db, 'users', user.uid, 'workouts'), {
+        uid: user.uid,
+        date: new Date().toISOString(),
+        exercises: exercises.filter(ex => ex.sets.some(s => s.isCompleted)),
+        totalVolume,
+        durationSeconds: 0 // Could track this if needed
+      });
+      setIsCompleted(true);
+    } catch (error) {
+      console.error("Error finishing workout:", error);
+    }
   };
 
   const loadRoutine = (routine: Routine) => {
@@ -390,7 +409,7 @@ export default function Workout({ onBack }: { onBack: () => void }) {
 
         <div className="space-y-4 pt-4">
           <button 
-            onClick={() => setIsCompleted(true)}
+            onClick={finishWorkout}
             className="w-full py-5 bg-brand-orange text-white font-display font-bold text-lg rounded-2xl shadow-2xl shadow-brand-orange/20 active:scale-[0.98] transition-all"
           >
             Finish Workout

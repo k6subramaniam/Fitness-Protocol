@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { 
   ChevronLeft, 
@@ -20,22 +20,49 @@ import {
   Tooltip, 
   ResponsiveContainer 
 } from 'recharts';
+import { useAuth } from '../context/AuthContext';
+import { db } from '../lib/firebase';
+import { collection, query, where, orderBy, onSnapshot } from 'firebase/firestore';
 
 export default function Progress({ onBack }: { onBack: () => void }) {
-  // Mock data for Body Fat % with Confidence Intervals
-  const data = [
-    { date: 'Jan 1', bf: 16.5, ci: [15.1, 17.9] },
-    { date: 'Jan 15', bf: 16.0, ci: [14.8, 17.2] },
-    { date: 'Feb 1', bf: 15.4, ci: [14.2, 16.6] },
-    { date: 'Feb 15', bf: 14.8, ci: [13.7, 15.9] },
-    { date: 'Mar 1', bf: 14.2, ci: [13.0, 15.4] },
-  ];
+  const { user, profile } = useAuth();
+  const [workoutHistory, setWorkoutHistory] = useState<any[]>([]);
+  const [chartData, setChartData] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const workoutsRef = collection(db, 'users', user.uid, 'workouts');
+    const q = query(workoutsRef, orderBy('date', 'asc'));
+    
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const workouts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setWorkoutHistory(workouts);
+
+      // Transform for chart
+      const transformed = workouts.map((w: any) => ({
+        date: new Date(w.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        volume: w.totalVolume,
+        exercises: w.exercises.length
+      }));
+      setChartData(transformed);
+    });
+
+    return () => unsubscribe();
+  }, [user]);
 
   // Mock adherence data for the last 28 days
-  const adherence = Array.from({ length: 28 }).map((_, i) => ({
-    day: i + 1,
-    completed: Math.random() > 0.3 // 70% adherence
-  }));
+  const adherence = Array.from({ length: 28 }).map((_, i) => {
+    const date = new Date();
+    date.setDate(date.getDate() - (27 - i));
+    const dateStr = date.toISOString().split('T')[0];
+    const completed = workoutHistory.some(w => w.date.startsWith(dateStr));
+    return { day: i + 1, completed };
+  });
+
+  const totalVolume = workoutHistory.reduce((acc, w) => acc + (w.totalVolume || 0), 0);
+  const avgVolume = workoutHistory.length > 0 ? totalVolume / workoutHistory.length : 0;
+  const adherenceRate = Math.round((adherence.filter(d => d.completed).length / 28) * 100);
 
   return (
     <motion.div 
@@ -67,12 +94,12 @@ export default function Progress({ onBack }: { onBack: () => void }) {
           >
             <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">Current BF%</p>
             <div className="flex items-baseline gap-1">
-              <span className="text-3xl font-display font-bold text-white">14.2</span>
+              <span className="text-3xl font-display font-bold text-white">{profile?.dxaBodyFat || '--'}</span>
               <span className="text-xs text-gray-500">%</span>
             </div>
             <div className="mt-2 flex items-center gap-1 text-[10px] text-brand-green font-bold bg-brand-green/10 w-fit px-2 py-0.5 rounded-full">
               <TrendingDown className="w-3 h-3" />
-              -2.3% Total
+              Baseline
             </div>
           </motion.div>
 
@@ -82,9 +109,9 @@ export default function Progress({ onBack }: { onBack: () => void }) {
             transition={{ delay: 0.1 }}
             className="bg-brand-surface rounded-[32px] p-6 border border-white/5 shadow-2xl"
           >
-            <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">LBM Growth</p>
+            <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">Avg Volume</p>
             <div className="flex items-baseline gap-1">
-              <span className="text-3xl font-display font-bold text-white">+2.4</span>
+              <span className="text-3xl font-display font-bold text-white">{Math.round(avgVolume)}</span>
               <span className="text-xs text-gray-500">kg</span>
             </div>
             <div className="mt-2 flex items-center gap-1 text-[10px] text-brand-blue font-bold bg-brand-blue/10 w-fit px-2 py-0.5 rounded-full">
@@ -94,7 +121,7 @@ export default function Progress({ onBack }: { onBack: () => void }) {
           </motion.div>
         </div>
 
-        {/* BF% Trends Chart */}
+        {/* Volume Trends Chart */}
         <motion.section 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -107,19 +134,19 @@ export default function Progress({ onBack }: { onBack: () => void }) {
             <div>
               <h2 className="text-xs font-bold text-gray-500 uppercase tracking-[0.2em] flex items-center gap-2">
                 <Activity className="w-3 h-3 text-brand-blue" />
-                Composition Trend
+                Volume Trend
               </h2>
-              <p className="text-[10px] text-gray-500 mt-1 font-medium">90% Confidence Interval (DXA)</p>
+              <p className="text-[10px] text-gray-500 mt-1 font-medium">Total workload per session</p>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-3 h-3 rounded-full bg-brand-blue" />
-              <span className="text-[10px] font-bold text-white uppercase tracking-widest">BF%</span>
+              <span className="text-[10px] font-bold text-white uppercase tracking-widest">Volume</span>
             </div>
           </div>
 
           <div className="h-64 w-full -ml-4">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#ffffff05" vertical={false} />
                 <XAxis 
                   dataKey="date" 
@@ -134,7 +161,6 @@ export default function Progress({ onBack }: { onBack: () => void }) {
                   fontSize={10} 
                   tickLine={false} 
                   axisLine={false} 
-                  domain={['dataMin - 1', 'dataMax + 1']} 
                   tick={{ fill: '#666', fontWeight: 'bold' }}
                 />
                 <Tooltip 
@@ -142,10 +168,10 @@ export default function Progress({ onBack }: { onBack: () => void }) {
                   itemStyle={{ color: '#fff', fontSize: '12px', fontWeight: 'bold' }}
                   labelStyle={{ color: '#666', fontSize: '10px', fontWeight: 'bold', marginBottom: '4px' }}
                 />
-                <Area type="monotone" dataKey="ci" stroke="none" fill="#0A84FF" fillOpacity={0.1} />
+                <Area type="monotone" dataKey="volume" stroke="none" fill="#0A84FF" fillOpacity={0.1} />
                 <Line 
                   type="monotone" 
-                  dataKey="bf" 
+                  dataKey="volume" 
                   stroke="#0A84FF" 
                   strokeWidth={4} 
                   dot={{ r: 6, fill: '#0A84FF', strokeWidth: 3, stroke: '#121212' }} 
@@ -213,7 +239,7 @@ export default function Progress({ onBack }: { onBack: () => void }) {
               Protocol Adherence
             </h2>
             <div className="flex items-baseline gap-1">
-              <span className="text-2xl font-display font-bold text-white">70</span>
+              <span className="text-2xl font-display font-bold text-white">{adherenceRate}</span>
               <span className="text-xs text-gray-500">%</span>
             </div>
           </div>

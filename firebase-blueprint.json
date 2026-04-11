@@ -1,0 +1,53 @@
+{
+  "entities": {
+    "users": {
+      "title": "User Profile",
+      "description": "Stores user profile information and settings",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "age": { "type": "number" },
+        "height": { "type": "number" },
+        "weight": { "type": "number" },
+        "goal": { "type": "string" },
+        "injuryNotes": { "type": "string" },
+        "isMetric": { "type": "boolean" },
+        "highContrast": { "type": "boolean" },
+        "notificationsEnabled": { "type": "boolean" },
+        "workoutReminders": { "type": "boolean" },
+        "scanReminders": { "type": "boolean" },
+        "appleHealthSync": { "type": "boolean" },
+        "coachingVoice": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "workouts": {
+      "title": "Workout Session",
+      "description": "Stores completed or active workout sessions",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "routineId": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "exercises": { "type": "array" },
+        "totalVolume": { "type": "number" },
+        "durationSeconds": { "type": "number" }
+      },
+      "required": ["uid", "date"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "users",
+      "description": "User profile document"
+    },
+    "/users/{userId}/workouts/{workoutId}": {
+      "schema": "workouts",
+      "description": "User's workout history"
+    }
+  }
+}

@@ -16,9 +16,30 @@ import {
   Globe
 } from 'lucide-react';
 import { useTheme } from './ThemeProvider';
+import { useAuth } from '../context/AuthContext';
+import { logout, db } from '../lib/firebase';
+import { doc, updateDoc } from 'firebase/firestore';
 
 export default function Settings({ onBack, navigate }: { onBack: () => void, navigate: (view: string) => void }) {
   const { theme, setTheme } = useTheme();
+  const { user, profile } = useAuth();
+
+  const handleUpdateProfile = async (data: any) => {
+    if (!user) return;
+    try {
+      await updateDoc(doc(db, 'users', user.uid), data);
+    } catch (error) {
+      console.error("Error updating profile:", error);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+  };
 
   return (
     <motion.div 
@@ -47,11 +68,18 @@ export default function Settings({ onBack, navigate }: { onBack: () => void, nav
           <div className="absolute top-0 right-0 w-32 h-32 bg-brand-orange/5 rounded-full blur-3xl -mr-10 -mt-10" />
           <div className="flex items-center gap-6 relative z-10">
             <div className="w-20 h-20 rounded-full border-4 border-white/5 overflow-hidden shadow-2xl">
-              <img src="https://picsum.photos/seed/kumar/200/200" alt="Profile" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+              <img 
+                src={profile?.photoURL || "https://picsum.photos/seed/kumar/200/200"} 
+                alt="Profile" 
+                referrerPolicy="no-referrer" 
+                className="w-full h-full object-cover" 
+              />
             </div>
             <div>
-              <h2 className="text-2xl font-display font-bold text-white tracking-tight">Kumar S.</h2>
-              <p className="text-sm text-gray-500 font-medium">Elite Protocol Member</p>
+              <h2 className="text-2xl font-display font-bold text-white tracking-tight">
+                {profile?.displayName || user?.displayName || 'Protocol Member'}
+              </h2>
+              <p className="text-sm text-gray-500 font-medium">{profile?.goal || 'Elite Protocol Member'}</p>
               <div className="mt-2 px-3 py-1 bg-brand-orange/10 text-brand-orange text-[10px] font-bold rounded-full uppercase tracking-widest w-fit">
                 Pro Plan
               </div>
@@ -174,14 +202,15 @@ export default function Settings({ onBack, navigate }: { onBack: () => void, nav
 
         </div>
 
-        <motion.button 
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-          className="w-full flex items-center justify-center gap-3 p-6 text-red-500 font-bold text-sm bg-red-500/5 hover:bg-red-500/10 rounded-[32px] transition-all border border-red-500/10"
-        >
-          <LogOut className="w-5 h-5" />
-          Log Out of Protocol
-        </motion.button>
+          <motion.button 
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={handleLogout}
+            className="w-full flex items-center justify-center gap-3 p-6 text-red-500 font-bold text-sm bg-red-500/5 hover:bg-red-500/10 rounded-[32px] transition-all border border-red-500/10"
+          >
+            <LogOut className="w-5 h-5" />
+            Log Out of Protocol
+          </motion.button>
 
         <div className="text-center space-y-1">
           <p className="text-[10px] font-bold text-gray-700 uppercase tracking-[0.3em]">Protocol v2.4.0</p>

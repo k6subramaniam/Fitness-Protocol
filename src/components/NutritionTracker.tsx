@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { 
   ChevronLeft, 
@@ -11,32 +11,58 @@ import {
   Info,
   Clock
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { db } from '../lib/firebase';
+import { collection, addDoc, query, where, onSnapshot, orderBy } from 'firebase/firestore';
 
 export default function NutritionTracker({ onBack }: { onBack: () => void }) {
-  const meals = [
-    { 
-      id: 1, 
-      name: 'Breakfast', 
-      food: 'Oatmeal & Whey Protein', 
-      cals: 450, 
-      p: 45, 
-      c: 50, 
-      f: 8,
-      time: '08:30 AM',
-      image: 'https://images.unsplash.com/photo-1517673132405-a56a62b18caf?q=80&w=400&auto=format&fit=crop'
-    },
-    { 
-      id: 2, 
-      name: 'Lunch', 
-      food: 'Chicken Breast & Rice', 
-      cals: 650, 
-      p: 55, 
-      c: 80, 
-      f: 12,
-      time: '01:15 PM',
-      image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=400&auto=format&fit=crop'
-    },
-  ];
+  const { user, profile } = useAuth();
+  const [meals, setMeals] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const mealsRef = collection(db, 'users', user.uid, 'meals');
+    const q = query(mealsRef, orderBy('createdAt', 'desc'));
+    
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const mealsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setMeals(mealsData);
+    });
+
+    return () => unsubscribe();
+  }, [user]);
+
+  const totalCals = meals.reduce((acc, m) => acc + (m.cals || 0), 0);
+  const totalP = meals.reduce((acc, m) => acc + (m.p || 0), 0);
+  const totalC = meals.reduce((acc, m) => acc + (m.c || 0), 0);
+  const totalF = meals.reduce((acc, m) => acc + (m.f || 0), 0);
+
+  const targetCals = 2400;
+  const targetP = 180;
+  const targetC = 250;
+  const targetF = 65;
+
+  const handleAddMeal = async () => {
+    if (!user) return;
+    
+    // Mock adding a meal for now, but it would normally be a form
+    try {
+      await addDoc(collection(db, 'users', user.uid, 'meals'), {
+        name: 'New Meal',
+        food: 'Custom Entry',
+        cals: 500,
+        p: 30,
+        c: 60,
+        f: 15,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=400&auto=format&fit=crop',
+        createdAt: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error("Error adding meal:", error);
+    }
+  };
 
   return (
     <motion.div 
@@ -56,7 +82,10 @@ export default function NutritionTracker({ onBack }: { onBack: () => void }) {
           <button className="p-2 text-gray-400 hover:text-white transition-colors">
             <Search className="w-5 h-5" />
           </button>
-          <button className="w-10 h-10 rounded-2xl bg-brand-orange flex items-center justify-center text-white shadow-lg shadow-brand-orange/20">
+          <button 
+            onClick={handleAddMeal}
+            className="w-10 h-10 rounded-2xl bg-brand-orange flex items-center justify-center text-white shadow-lg shadow-brand-orange/20"
+          >
             <Plus className="w-5 h-5" />
           </button>
         </div>
@@ -79,8 +108,10 @@ export default function NutritionTracker({ onBack }: { onBack: () => void }) {
                 Daily Energy
               </h2>
               <div className="flex items-baseline gap-2">
-                <span className="text-5xl font-display font-bold text-white tracking-tighter">1,100</span>
-                <span className="text-sm text-gray-500 font-bold uppercase tracking-widest">/ 2,400 kcal</span>
+                <span className="text-5xl font-display font-bold text-white tracking-tighter">
+                  {totalCals.toLocaleString()}
+                </span>
+                <span className="text-sm text-gray-500 font-bold uppercase tracking-widest">/ {targetCals} kcal</span>
               </div>
             </div>
             <div className="w-14 h-14 rounded-2xl bg-brand-orange/10 flex items-center justify-center">
@@ -92,12 +123,12 @@ export default function NutritionTracker({ onBack }: { onBack: () => void }) {
             <div>
               <div className="flex justify-between text-[10px] font-bold uppercase tracking-widest mb-2">
                 <span className="text-gray-500">Protein</span>
-                <span className="text-brand-blue">100g / 180g</span>
+                <span className="text-brand-blue">{totalP}g / {targetP}g</span>
               </div>
               <div className="h-2 w-full bg-black/40 rounded-full overflow-hidden">
                 <motion.div 
                   initial={{ width: 0 }}
-                  animate={{ width: '55%' }}
+                  animate={{ width: `${Math.min((totalP / targetP) * 100, 100)}%` }}
                   className="h-full bg-brand-blue rounded-full"
                 />
               </div>
@@ -105,12 +136,12 @@ export default function NutritionTracker({ onBack }: { onBack: () => void }) {
             <div>
               <div className="flex justify-between text-[10px] font-bold uppercase tracking-widest mb-2">
                 <span className="text-gray-500">Carbs</span>
-                <span className="text-brand-orange">130g / 250g</span>
+                <span className="text-brand-orange">{totalC}g / {targetC}g</span>
               </div>
               <div className="h-2 w-full bg-black/40 rounded-full overflow-hidden">
                 <motion.div 
                   initial={{ width: 0 }}
-                  animate={{ width: '52%' }}
+                  animate={{ width: `${Math.min((totalC / targetC) * 100, 100)}%` }}
                   className="h-full bg-brand-orange rounded-full"
                 />
               </div>
@@ -118,12 +149,12 @@ export default function NutritionTracker({ onBack }: { onBack: () => void }) {
             <div>
               <div className="flex justify-between text-[10px] font-bold uppercase tracking-widest mb-2">
                 <span className="text-gray-500">Fats</span>
-                <span className="text-yellow-500">20g / 65g</span>
+                <span className="text-yellow-500">{totalF}g / {targetF}g</span>
               </div>
               <div className="h-2 w-full bg-black/40 rounded-full overflow-hidden">
                 <motion.div 
                   initial={{ width: 0 }}
-                  animate={{ width: '30%' }}
+                  animate={{ width: `${Math.min((totalF / targetF) * 100, 100)}%` }}
                   className="h-full bg-yellow-500 rounded-full"
                 />
               </div>

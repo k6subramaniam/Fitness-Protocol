@@ -1,20 +1,54 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronRight, Check, AlertTriangle, Sparkles } from 'lucide-react';
+import { doc, setDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { useAuth } from '../context/AuthContext';
 
 export default function Onboarding({ onComplete }: { onComplete: () => void }) {
+  const { user } = useAuth();
   const [step, setStep] = useState(0);
   const [formData, setFormData] = useState({
     age: '',
-    sex: '',
+    sex: 'Male',
     height: '',
     weight: '',
-    goals: '',
-    injuries: ''
+    goal: 'Hypertrophy',
+    dxaBodyFat: ''
   });
 
   const nextStep = () => setStep(s => Math.min(s + 1, 3));
   const prevStep = () => setStep(s => Math.max(s - 1, 0));
+
+  const handleComplete = async () => {
+    if (!user) return;
+
+    try {
+      await setDoc(doc(db, 'users', user.uid), {
+        uid: user.uid,
+        email: user.email,
+        displayName: user.displayName,
+        photoURL: user.photoURL,
+        age: Number(formData.age),
+        sex: formData.sex,
+        height: Number(formData.height),
+        weight: Number(formData.weight),
+        goal: formData.goal,
+        dxaBodyFat: formData.dxaBodyFat ? Number(formData.dxaBodyFat) : null,
+        isMetric: true,
+        highContrast: false,
+        notificationsEnabled: true,
+        workoutReminders: true,
+        scanReminders: true,
+        appleHealthSync: false,
+        coachingVoice: true,
+        createdAt: new Date().toISOString()
+      });
+      onComplete();
+    } catch (error) {
+      console.error("Error saving profile:", error);
+    }
+  };
 
   return (
     <div className="absolute inset-0 z-50 bg-black flex flex-col overflow-hidden">
@@ -81,11 +115,21 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="text-[10px] text-white/40 uppercase tracking-widest font-bold mb-1.5 block">Age</label>
-                    <input type="number" className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-4 text-white focus:outline-none focus:border-brand-orange transition-all backdrop-blur-md" placeholder="32" />
+                    <input 
+                      type="number" 
+                      value={formData.age}
+                      onChange={(e) => setFormData({ ...formData, age: e.target.value })}
+                      className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-4 text-white focus:outline-none focus:border-brand-orange transition-all backdrop-blur-md" 
+                      placeholder="32" 
+                    />
                   </div>
                   <div>
                     <label className="text-[10px] text-white/40 uppercase tracking-widest font-bold mb-1.5 block">Sex</label>
-                    <select className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-4 text-white focus:outline-none focus:border-brand-orange appearance-none backdrop-blur-md">
+                    <select 
+                      value={formData.sex}
+                      onChange={(e) => setFormData({ ...formData, sex: e.target.value })}
+                      className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-4 text-white focus:outline-none focus:border-brand-orange appearance-none backdrop-blur-md"
+                    >
                       <option className="bg-brand-dark">Male</option>
                       <option className="bg-brand-dark">Female</option>
                     </select>
@@ -94,16 +138,32 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="text-[10px] text-white/40 uppercase tracking-widest font-bold mb-1.5 block">Height (cm)</label>
-                    <input type="number" className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-4 text-white focus:outline-none focus:border-brand-orange backdrop-blur-md" placeholder="178" />
+                    <input 
+                      type="number" 
+                      value={formData.height}
+                      onChange={(e) => setFormData({ ...formData, height: e.target.value })}
+                      className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-4 text-white focus:outline-none focus:border-brand-orange backdrop-blur-md" 
+                      placeholder="178" 
+                    />
                   </div>
                   <div>
                     <label className="text-[10px] text-white/40 uppercase tracking-widest font-bold mb-1.5 block">Weight (kg)</label>
-                    <input type="number" className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-4 text-white focus:outline-none focus:border-brand-orange backdrop-blur-md" placeholder="82" />
+                    <input 
+                      type="number" 
+                      value={formData.weight}
+                      onChange={(e) => setFormData({ ...formData, weight: e.target.value })}
+                      className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-4 text-white focus:outline-none focus:border-brand-orange backdrop-blur-md" 
+                      placeholder="82" 
+                    />
                   </div>
                 </div>
                 <div>
                   <label className="text-[10px] text-white/40 uppercase tracking-widest font-bold mb-1.5 block">Primary Goal</label>
-                  <select className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-4 text-white focus:outline-none focus:border-brand-orange appearance-none backdrop-blur-md">
+                  <select 
+                    value={formData.goal}
+                    onChange={(e) => setFormData({ ...formData, goal: e.target.value })}
+                    className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-4 text-white focus:outline-none focus:border-brand-orange appearance-none backdrop-blur-md"
+                  >
                     <option className="bg-brand-dark">Hypertrophy</option>
                     <option className="bg-brand-dark">Fat Loss</option>
                     <option className="bg-brand-dark">Recomposition</option>
@@ -148,7 +208,13 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
               <div className="bg-white/5 border border-white/10 rounded-3xl p-8 mb-6 backdrop-blur-md">
                 <label className="text-[10px] text-white/40 uppercase tracking-widest font-bold mb-4 block">Recent DXA Body Fat %</label>
                 <div className="flex items-center gap-4">
-                  <input type="number" className="flex-1 bg-transparent border-b-2 border-white/10 focus:border-brand-orange py-2 text-4xl font-display text-white outline-none transition-all" placeholder="15.2" />
+                  <input 
+                    type="number" 
+                    value={formData.dxaBodyFat}
+                    onChange={(e) => setFormData({ ...formData, dxaBodyFat: e.target.value })}
+                    className="flex-1 bg-transparent border-b-2 border-white/10 focus:border-brand-orange py-2 text-4xl font-display text-white outline-none transition-all" 
+                    placeholder="15.2" 
+                  />
                   <span className="text-2xl font-display text-white/30">%</span>
                 </div>
                 <p className="text-xs text-white/30 mt-6 italic">Leave blank if you don't have a recent scan.</p>
@@ -160,7 +226,7 @@ export default function Onboarding({ onComplete }: { onComplete: () => void }) {
 
       <div className="p-6 relative z-10 pb-12">
         <button 
-          onClick={step === 3 ? onComplete : nextStep}
+          onClick={step === 3 ? handleComplete : nextStep}
           className="w-full bg-brand-orange text-white font-display font-bold text-lg py-5 rounded-2xl flex items-center justify-center gap-2 hover:bg-brand-orange/90 transition-all shadow-xl shadow-brand-orange/20 active:scale-[0.98]"
         >
           {step === 3 ? 'Complete Setup' : 'Continue'}

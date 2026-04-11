@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import Login from './components/Login';
 import Dashboard from './components/Dashboard';
 import Onboarding from './components/Onboarding';
 import NutritionTracker from './components/NutritionTracker';
@@ -11,11 +13,36 @@ import AICoach from './components/AICoach';
 
 type View = 'onboarding' | 'dashboard' | 'nutrition' | 'progress' | 'settings' | 'dxa' | 'workout' | 'coach';
 
-export default function App() {
-  const [currentView, setCurrentView] = useState<View>('onboarding');
+function AppContent() {
+  const { user, profile, loading } = useAuth();
+  const [currentView, setCurrentView] = useState<View>('dashboard');
+
+  useEffect(() => {
+    if (!loading && user && !profile) {
+      setCurrentView('onboarding');
+    } else if (!loading && user && profile) {
+      setCurrentView('dashboard');
+    }
+  }, [user, profile, loading]);
 
   const navigate = (view: View) => setCurrentView(view);
   const goBack = () => setCurrentView('dashboard');
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-black flex items-center justify-center">
+        <motion.div 
+          animate={{ rotate: 360 }}
+          transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+          className="w-8 h-8 border-2 border-brand-orange border-t-transparent rounded-full"
+        />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Login />;
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-brand-dark flex justify-center">
@@ -122,5 +149,13 @@ export default function App() {
 
       </div>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }

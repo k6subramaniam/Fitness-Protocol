@@ -1,0 +1,94 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {userId} (Firebase Auth UID)
+// Fields:
+//   - uid: string (required)
+//   - email: string (required)
+//   - displayName: string
+//   - photoURL: string
+//   - age: number
+//   - height: number
+//   - weight: number
+//   - goal: string
+//   - injuryNotes: string
+//   - isMetric: bool
+//   - highContrast: bool
+//   - notificationsEnabled: bool
+//   - workoutReminders: bool
+//   - scanReminders: bool
+//   - appleHealthSync: bool
+//   - coachingVoice: bool
+//   - createdAt: timestamp
+//
+// Collection: users/{userId}/workouts
+// Document ID: {workoutId} (Auto-generated)
+// Fields:
+//   - uid: string (required)
+//   - routineId: string
+//   - date: timestamp (required)
+//   - exercises: list (required)
+//   - totalVolume: number
+//   - durationSeconds: number
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             data.uid == request.auth.uid &&
+             isValidEmail(data.email) &&
+             (data.displayName == null || data.displayName is string) &&
+             (data.age == null || data.age is number) &&
+             (data.height == null || data.height is number) &&
+             (data.weight == null || data.weight is number) &&
+             (data.isMetric == null || data.isMetric is bool) &&
+             (data.highContrast == null || data.highContrast is bool);
+    }
+
+    function isValidWorkout(data) {
+      return data.keys().hasAll(['uid', 'date', 'exercises']) &&
+             data.uid == request.auth.uid &&
+             data.date is timestamp &&
+             data.exercises is list;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data);
+      
+      match /workouts/{workoutId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidWorkout(request.resource.data);
+        allow update: if isOwner(userId) && isValidWorkout(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}

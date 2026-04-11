@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { 
   Activity, 
@@ -16,13 +16,37 @@ import {
   User,
   Zap
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { db } from '../lib/firebase';
+import { collection, query, where, orderBy, limit, onSnapshot } from 'firebase/firestore';
 
 export default function Dashboard({ navigate }: { navigate: (view: string) => void }) {
-  const recentWorkouts = [
-    { id: 1, type: 'Hypertrophy: Push', duration: '45m', date: 'Today' },
-    { id: 2, type: 'Zone 2 Cardio', duration: '30m', date: 'Yesterday' },
-    { id: 3, type: 'Hypertrophy: Legs', duration: '55m', date: '2 days ago' },
-  ];
+  const { user, profile } = useAuth();
+  const [recentWorkouts, setRecentWorkouts] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const workoutsRef = collection(db, 'users', user.uid, 'workouts');
+    const q = query(workoutsRef, orderBy('date', 'desc'), limit(3));
+    
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const workouts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setRecentWorkouts(workouts);
+    });
+
+    return () => unsubscribe();
+  }, [user]);
+
+  const formatDate = (dateStr: string) => {
+    const date = new Date(dateStr);
+    const now = new Date();
+    const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
+    
+    if (diffDays === 0) return 'Today';
+    if (diffDays === 1) return 'Yesterday';
+    return `${diffDays} days ago`;
+  };
 
   return (
     <div className="flex-1 overflow-y-auto h-full scrollbar-hide pb-32">
@@ -39,20 +63,26 @@ export default function Dashboard({ navigate }: { navigate: (view: string) => vo
         <div className="absolute top-12 left-6 right-6 flex justify-between items-start">
           <div>
             <h1 className="text-3xl font-display font-bold text-white tracking-tight">Protocol.</h1>
-            <p className="text-white/70 text-sm font-medium">Saturday, April 11</p>
+            <p className="text-white/70 text-sm font-medium">
+              {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+            </p>
           </div>
           <button 
             onClick={() => navigate('settings')}
             className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center overflow-hidden"
           >
-            <User className="w-5 h-5 text-white" />
+            {profile?.photoURL ? (
+              <img src={profile.photoURL} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+            ) : (
+              <User className="w-5 h-5 text-white" />
+            )}
           </button>
         </div>
 
         <div className="absolute bottom-6 left-6 right-6">
           <div className="flex items-center gap-2 mb-3">
             <div className="px-2 py-0.5 bg-brand-orange text-white text-[10px] font-bold rounded uppercase tracking-widest">Live</div>
-            <p className="text-white text-xs font-medium">Hypertrophy Phase 1 • Week 3</p>
+            <p className="text-white text-xs font-medium">{profile?.goal || 'Elite Protocol Member'}</p>
           </div>
           <div className="h-1.5 w-full bg-white/20 rounded-full overflow-hidden backdrop-blur-sm">
             <motion.div 
@@ -154,27 +184,31 @@ export default function Dashboard({ navigate }: { navigate: (view: string) => vo
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-gray-900 dark:text-white">Latest DXA Scan</h3>
-                  <p className="text-[10px] text-gray-500 font-medium">March 1, 2026</p>
+                  <p className="text-[10px] text-gray-500 font-medium">
+                    {profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString() : 'No scan data'}
+                  </p>
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-xl font-display font-bold text-gray-900 dark:text-white">14.2%</div>
-                <div className="text-[10px] text-brand-green font-bold">-2.3% vs Jan</div>
+                <div className="text-xl font-display font-bold text-gray-900 dark:text-white">
+                  {profile?.dxaBodyFat ? `${profile.dxaBodyFat}%` : '--%'}
+                </div>
+                <div className="text-[10px] text-brand-green font-bold">Baseline Calibrated</div>
               </div>
             </div>
 
             <div className="grid grid-cols-3 gap-4 pt-4 border-t border-gray-100 dark:border-white/5">
               <div>
-                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider mb-1">LBM</p>
-                <p className="text-sm font-bold text-gray-900 dark:text-white">72.4kg</p>
+                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider mb-1">Weight</p>
+                <p className="text-sm font-bold text-gray-900 dark:text-white">{profile?.weight || '--'}kg</p>
               </div>
               <div>
-                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider mb-1">Fat Mass</p>
-                <p className="text-sm font-bold text-gray-900 dark:text-white">11.8kg</p>
+                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider mb-1">Height</p>
+                <p className="text-sm font-bold text-gray-900 dark:text-white">{profile?.height || '--'}cm</p>
               </div>
               <div>
-                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider mb-1">ALM</p>
-                <p className="text-sm font-bold text-gray-900 dark:text-white">34.1kg</p>
+                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider mb-1">Age</p>
+                <p className="text-sm font-bold text-gray-900 dark:text-white">{profile?.age || '--'}y</p>
               </div>
             </div>
           </div>
